@@ -223,17 +223,51 @@ export function cardAccessLabel(input: {
   const fee = `$${input.feeUsd.toFixed(2)}`
   if (input.open) {
     return {
-      badge: input.americasRated ? 'Americas jobs unlocked ✓' : 'Card unlocked ✓',
+      badge: input.americasRated ? 'American-rate card unlocked ✓' : 'Card unlocked ✓',
       button: 'Continue',
     }
   }
   if (input.kind === 'free') return { badge: '', button: 'Start' }
   if (input.americasRated) {
-    // The premium conversion: an American-rated card, bought with American-region access.
-    return { badge: `Americas rate · ${fee} to access`, button: `Pay ${fee} to Access Americas Jobs` }
+    // The premium conversion: an American-rate card. The badge states the American price; the button
+    // says what that price is for. Both say "this card", because the payment opens this card only.
+    return { badge: `American rate · ${fee} to open this card`, button: `Pay ${fee} to Access American-Rate Jobs` }
   }
   if (input.kind === 'region') {
     return { badge: `Pay ${fee} to access ${input.cardRegion} prices`, button: `Pay ${fee} to Access ${input.cardRegion} Prices` }
   }
   return { badge: `Pay ${fee} to open this card`, button: `Pay ${fee} to Open This Card` }
+}
+
+/** The band an ordinary card on the member's own board pays — the figure the premium card beats. */
+export const LOCAL_BOARD_BAND: Record<string, { min: number; max: number; kind: 'a month' | 'an hour' }> = {
+  Africa: { min: 6, max: 14, kind: 'an hour' },
+}
+
+/**
+ * Why an American-rated card is sitting in Africa, in the member's words rather than ours.
+ *
+ * The platform's instruction: the member must be told these are American-priced job cards, that the
+ * American rate needs the American access payment even though the card is listed in Africa, and that
+ * paying it opens that card only. Written once so the card, the job page and the checkout cannot
+ * explain it three different ways.
+ *
+ * Returns '' when no explanation is needed — a card that is not American-rated, or one sitting on the
+ * Americas board where an American rate is simply the local rate.
+ */
+export function premiumRateExplanation(input: {
+  americasRated: boolean
+  cardRegion: string
+  feeUsd: number
+  ownRegion: string
+}): string {
+  if (!input.americasRated) return ''
+  if (input.cardRegion === 'Americas' || input.ownRegion === 'Americas') return ''
+  const band = LOCAL_BOARD_BAND[input.ownRegion] ?? LOCAL_BOARD_BAND.Africa!
+  const fee = `$${input.feeUsd.toFixed(2)}`
+  return (
+    `This is an American-rate job card, listed on the ${input.cardRegion} board. ` +
+    `Ordinary ${input.cardRegion} cards pay $${band.min}–$${band.max} ${band.kind}; this one pays the American rate. ` +
+    `To open it from ${input.ownRegion} you pay the American access price once — ${fee} — and that opens this card only.`
+  )
 }

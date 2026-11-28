@@ -26,7 +26,13 @@ import {
   trainingFeeUsdFor,
   Application,
 } from '../../../lib/afterworks-data'
-import { cardAccessBlurb, cardAccessKind, cardAccessLabel, isAmericasRated } from '@/lib/price-access'
+import {
+  cardAccessBlurb,
+  cardAccessKind,
+  cardAccessLabel,
+  isAmericasRated,
+  premiumRateExplanation,
+} from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
 import { use } from 'react'
@@ -94,6 +100,13 @@ export default function JobDetailPage({
   const accessLabel = cardAccessBlurb({ kind: accessKind, cardRegion, feeUsd: cardFeeUsd })
   // One label for every surface: the premium (Americas-rated) cards say "Access Americas Jobs", which
   // is what the money buys; a local card says "Open This Card".
+  // The same sentence the board card shows, so the member reads it before they ever reach checkout.
+  const premiumWhy = premiumRateExplanation({
+    americasRated: isAmericasRated(job),
+    cardRegion,
+    feeUsd: cardFeeUsd,
+    ownRegion: String(ownRegion || 'Africa'),
+  })
   const paymentLabel = cardAccessLabel({
     kind: accessKind,
     feeUsd: cardFeeUsd,
@@ -195,14 +208,20 @@ export default function JobDetailPage({
                 <li className="flex items-start gap-2.5 text-muted-foreground">
                   <GraduationCap className="mt-0.5 size-4 shrink-0 text-primary" />
                   <div>
-                    <span>Step 1: Pay {trainingFee} → Step 2: Request verification → Step 3: Training → Step 4: Assessment → Apply for Job Card</span>
+                    <span>
+                      Step 1: Pay {trainingFee} {isAmericasRated(job) && cardRegion !== 'Americas' ? '(American rate)' : ''} → Step 2: Request verification → Step 3: Training → Step 4: Assessment → Apply for Job Card
+                    </span>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {isPaid && worker.kycVerified ? (
                         <strong className="text-success font-medium">✓ Payment confirmed. Training &amp; assessment unlocked for this job card!</strong>
                       ) : isPaid ? (
                         <strong className="text-warning font-medium">Payment confirmed. Request identity verification in Profile to open this card’s course and task.</strong>
                       ) : (
-                        <span>Each job card requires its own separate {trainingFee} payment. You can pay before identity verification; training &amp; assessment open only after the check is approved for this job card.</span>
+                        <span>
+                          This card costs {trainingFee} on its own and opens this card only
+                          {isAmericasRated(job) && cardRegion !== 'Americas' ? ', because it pays the American rate' : ''}. You can pay before
+                          identity verification; the course and assessment open only after the check is approved for this job card.
+                        </span>
                       )}
                     </p>
                   </div>
@@ -318,11 +337,13 @@ export default function JobDetailPage({
                       Request verification in Profile
                     </Button>
                     <p className="text-center text-xs text-muted-foreground">
-                      {needsUnlock
-                        ? `This card is priced for ${cardRegion}. Paying ${trainingFee} opens ${cardRegion} job prices for you — no VPN needed — and the course and task open once your identity review is approved.`
-                        : needsCardPayment
-                          ? `This card costs ${trainingFee} to open. Paying it opens this card's course and its paid task; both unlock once your identity review is approved.`
-                          : `Paying ${trainingFee} opens this card's course and its paid task. Payment can be made now; both open once your identity review is approved.`}
+                      {premiumWhy
+                        ? `${premiumWhy} The course and task open once your identity review is approved.`
+                        : needsUnlock
+                          ? `This card is priced for ${cardRegion}. Paying ${trainingFee} opens ${cardRegion} job prices for you — no VPN needed — and the course and task open once your identity review is approved.`
+                          : needsCardPayment
+                            ? `This card costs ${trainingFee} to open. Paying it opens this card's course and its paid task; both unlock once your identity review is approved.`
+                            : `Paying ${trainingFee} opens this card's course and its paid task. Payment can be made now; both open once your identity review is approved.`}
                     </p>
                   </div>
                 ) : (

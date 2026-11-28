@@ -344,8 +344,8 @@ test('the six ex-training cards pay Americas rates on every board and charge Ame
     americasRated: true,
     open: false,
   })
-  assert.equal(label.button, 'Pay $12.00 to Access Americas Jobs')
-  assert.match(label.badge, /Americas rate/)
+  assert.equal(label.button, 'Pay $12.00 to Access American-Rate Jobs')
+  assert.match(label.badge, /American rate/)
   assert.doesNotMatch(label.button, /Open This Card/i, 'an American-rated card is not described as a local card')
 
   // And an ordinary local card still reads as itself.
@@ -359,4 +359,54 @@ test('there is no separate shop page — the price is met on the card', () => {
   assert.doesNotMatch(init, /\/prices/, 'the checkout no longer returns to a prices page')
   const tabs = readFileSync('components/region-tabs.tsx', 'utf8')
   assert.doesNotMatch(tabs, /href="\/prices"/, 'and the locked board does not link to one')
+})
+
+// ─── Telling the member it is the American kind ─────────────────────────────
+
+test('an American-rate card in Africa says so, quotes the African band, and names its own price', async () => {
+  const { premiumRateExplanation } = await import('@/lib/price-access')
+  const why = premiumRateExplanation({ americasRated: true, cardRegion: 'Africa', feeUsd: 12, ownRegion: 'Africa' })
+
+  assert.match(why, /American-rate job card/, 'it says what kind of card it is')
+  assert.match(why, /listed on the Africa board/, 'and that it is here in Africa')
+  assert.match(why, /\$6–\$14/, 'and what an ordinary card here pays')
+  assert.match(why, /\$12\.00/, 'and the price to open it')
+  assert.match(why, /this card only/, 'and that the money buys this card, not the board')
+  // The claim must be true: the African band really is $6–$14.
+  const { listingCards } = await import('@/lib/job-cards')
+  const africa = (listingCards() as { region?: string; payAmountUsd?: number }[])
+    .filter((c) => c.region === 'Africa')
+    .map((c) => c.payAmountUsd ?? 0)
+  assert.ok(Math.min(...africa) >= 6 && Math.max(...africa) <= 14, 'the quoted African band holds')
+})
+
+test('no explanation is shown where an American rate is simply the local rate', async () => {
+  const { premiumRateExplanation } = await import('@/lib/price-access')
+  assert.equal(premiumRateExplanation({ americasRated: true, cardRegion: 'Americas', feeUsd: 12, ownRegion: 'Americas' }), '')
+  assert.equal(premiumRateExplanation({ americasRated: false, cardRegion: 'Africa', feeUsd: 4, ownRegion: 'Africa' }), '')
+})
+
+test('the board card, the job page and the checkout all show the explanation', () => {
+  const card = readFileSync('components/job-card.tsx', 'utf8')
+  const page = readFileSync('app/jobs/[id]/page.tsx', 'utf8')
+  const training = readFileSync('app/training/[id]/page.tsx', 'utf8')
+  for (const [name, source] of [['board card', card], ['job page', page], ['checkout', training]] as const) {
+    assert.match(source, /premiumRateExplanation/, `${name}: uses the shared explanation`)
+    assert.match(source, /premiumWhy/, `${name}: and renders it`)
+  }
+})
+
+test('paying the American access price on an African card still opens that card only', async () => {
+  const { cardAccessKind } = await import('@/lib/price-access')
+  // The kind is `card`, not `region`: the server's per-card branch runs, so the money opens this
+  // card and does not silently hand over the Americas board.
+  assert.equal(
+    cardAccessKind({ card: { region: 'Africa', trainingFeeUsd: 12 }, ownRegion: 'Africa' }),
+    'card',
+  )
+  const init = readFileSync('app/api/paystack/initialize/route.ts', 'utf8')
+  assert.match(init, /perCard === 'card'/, 'the per-card branch decides')
+  assert.match(init, /card_already_paid/, 'and a card cannot be bought twice')
+  // With no region bought, the region branch can never run for one of these cards.
+  assert.match(init, /if \(job && !requestedRegion && perCard !== 'card'\)/)
 })

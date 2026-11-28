@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Clock, GraduationCap, MapPin, Users, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { Clock, GraduationCap, Lock, MapPin, Users, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { useAfterWorks } from '@/components/afterworks-provider'
 import { jobHasTraining,
   formatDuration,
@@ -11,6 +11,8 @@ import { jobHasTraining,
 } from '@/lib/afterworks-data'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { cardAccessKind } from '@/lib/price-access'
+import type { PayRegion } from '@/lib/pay-regions'
 
 function closingLabel(closesAt: string): { text: string; urgent: boolean } {
   const ms = new Date(closesAt).getTime() - Date.now()
@@ -22,10 +24,22 @@ function closingLabel(closesAt: string): { text: string; urgent: boolean } {
 }
 
 export function JobCard({ job }: { job: Job }) {
-  const { getApplicationForJob, isJobPaid } = useAfterWorks()
+  const { getApplicationForJob, isJobPaid, unlockedPriceRegions, jobRegion } = useAfterWorks()
   const application = getApplicationForJob(job.id)
   const hasApplied = !!application
   const isPaid = isJobPaid(job.id)
+
+  // What this card asks for, by the same rule the checkout and the server use. This card is on the
+  // board the member is looking at, so a priced card here is the *per-card* kind: pay its fee, this
+  // card opens. "Unlock training" is retired — the fee no longer buys a lesson.
+  const ownRegion = (jobRegion?.region ?? 'Africa') as PayRegion
+  const cardAccess = cardAccessKind({
+    card: { region: job.region, trainingFeeUsd: job.trainingFeeUsd, trainingRequired: jobHasTraining(job) },
+    ownRegion,
+  })
+  const regionUnlocked = Boolean(job.region && unlockedPriceRegions.includes(String(job.region)))
+  // A card is open when: it costs nothing, its fee is paid, or its region is paid for.
+  const cardOpen = isPaid || cardAccess === 'free' || regionUnlocked
 
   const closing = closingLabel(job.closesAt)
   const isClosed = job.status !== 'open' || job.slotsRemaining <= 0
@@ -72,12 +86,14 @@ export function JobCard({ job }: { job: Job }) {
         </span>
       </div>
 
-      {jobHasTraining(job) ? (
+      {cardAccess !== 'free' ? (
         <div className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium relative z-10 pointer-events-none ${
-          isPaid ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary border border-primary/20'
+          cardOpen ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary border border-primary/20'
         }`}>
-          <GraduationCap className="size-3.5" />
-          {isPaid ? 'Training Unlocked ✓' : `Payment Required — ${trainingFee}`}
+          {jobHasTraining(job) ? <GraduationCap className="size-3.5" /> : <Lock className="size-3.5" />}
+          {cardOpen
+            ? `${cardAccess === 'region' ? `${job.region} prices` : 'Card'} unlocked ✓`
+            : `Pay ${trainingFee} to open this card`}
         </div>
       ) : (
         <div className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-1 text-xs font-medium text-muted-foreground relative z-10 pointer-events-none">
@@ -102,10 +118,10 @@ export function JobCard({ job }: { job: Job }) {
               <CheckCircle2 className="size-4" />
               Already applied
             </div>
-          ) : jobHasTraining(job) && !isPaid ? (
+          ) : !cardOpen ? (
             <Button render={<Link href={`/training/${job.id}`} />} variant="default" size="sm" className="w-full gap-2">
-              <GraduationCap className="size-4" />
-              Pay {trainingFee} to Unlock Training
+              {jobHasTraining(job) ? <GraduationCap className="size-4" /> : <Lock className="size-4" />}
+              {cardAccess === 'region' ? `Pay ${trainingFee} to Access ${job.region} Prices` : `Pay ${trainingFee} to Open This Card`}
             </Button>
           ) : (
             <Button render={<Link href={`/training/${job.id}`} />} variant="secondary" size="sm" className="w-full gap-2">

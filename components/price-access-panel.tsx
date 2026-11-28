@@ -95,7 +95,9 @@ export function PriceAccessPanel() {
             <CheckCircle2 className="size-4 shrink-0 text-success" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{ownRegion}</p>
-              <p className="text-xs text-muted-foreground">Your board — up to {formatUsd(REGION_PAY_CEILING[ownRegion])} an hour</p>
+              <p className="text-xs text-muted-foreground">
+                Your board — up to {formatUsd(REGION_PAY_CEILING[ownRegion])} an hour. No region payment; a card with its own fee opens itself.
+              </p>
             </div>
           </div>
           <span className="shrink-0 rounded-full bg-success/15 px-2.5 py-1 text-[11px] font-semibold text-success">

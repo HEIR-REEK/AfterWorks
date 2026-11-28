@@ -110,7 +110,7 @@ const STEPS = [
   {
     icon: Fingerprint,
     title: 'Request identity verification',
-    body: 'Ask for a review from your profile and our team checks it, usually the same day. Approval unlocks paid work, withdrawals and referral payouts. You can pay a job card’s training fee before this review, but training and its assessment open only once it is approved.',
+    body: 'Ask for a review from your profile and our team checks it, usually the same day. Approval unlocks paid work, withdrawals and referral payouts. You can pay a card’s access fee before this review, but the card’s course and task open only once it is approved.',
   },
   {
     icon: Briefcase,

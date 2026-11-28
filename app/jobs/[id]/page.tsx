@@ -101,7 +101,7 @@ export default function JobDetailPage({
     if (!worker.kycVerified && (!trainingRequired || isPaid)) {
       setError(
         trainingRequired
-          ? 'Your payment is confirmed. Request identity verification in Profile to unlock the training and assessment.'
+          ? 'Your payment is confirmed. Request identity verification in Profile to open this card’s course and task.'
           : 'Identity verification is required before taking the assessment.',
       )
       return
@@ -191,7 +191,7 @@ export default function JobDetailPage({
                       {isPaid && worker.kycVerified ? (
                         <strong className="text-success font-medium">✓ Payment confirmed. Training &amp; assessment unlocked for this job card!</strong>
                       ) : isPaid ? (
-                        <strong className="text-warning font-medium">Payment confirmed. Request identity verification in Profile to unlock training &amp; assessment.</strong>
+                        <strong className="text-warning font-medium">Payment confirmed. Request identity verification in Profile to open this card’s course and task.</strong>
                       ) : (
                         <span>Each job card requires its own separate {trainingFee} payment. You can pay before identity verification; training &amp; assessment open only after the check is approved for this job card.</span>
                       )}
@@ -258,7 +258,7 @@ export default function JobDetailPage({
                   {isPaid && worker.kycVerified
                     ? 'Payment detected! Training modules & assessment are unlocked.'
                     : isPaid
-                      ? 'Payment confirmed. Request identity verification in Profile to unlock training and assessment.'
+                      ? 'Payment confirmed. Request identity verification in Profile to open this card’s course and task.'
                       : `This job card requires a ${trainingFee} training payment. You can pay before identity verification; training and assessment open once the check is approved.`}
                 </span>
               </div>
@@ -325,7 +325,7 @@ export default function JobDetailPage({
                     className="w-full gap-2 whitespace-normal px-3 text-center leading-snug"
                   >
                     <ShieldAlert className="size-4" />
-                    {hasTraining ? 'Request verification to Start Training' : 'Request verification to Take the Assessment'}
+                    {hasTraining ? 'Request verification to open this card' : 'Request verification to take the assessment'}
                   </Button>
                 )
               ) : (
@@ -347,7 +347,7 @@ export default function JobDetailPage({
                           : hasTraining
                             ? isPaid
                               ? 'Continue Training & Assessment'
-                              : `Pay ${trainingFee} to Unlock Training`
+                              : `Pay ${trainingFee} to Open This Card`
                             : 'Take Assessment to Apply'}
                 </Button>
               )}

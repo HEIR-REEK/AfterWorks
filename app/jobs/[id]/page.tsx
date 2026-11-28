@@ -26,7 +26,7 @@ import {
   trainingFeeUsdFor,
   Application,
 } from '../../../lib/afterworks-data'
-import { cardAccessBlurb, cardAccessKind } from '@/lib/price-access'
+import { cardAccessBlurb, cardAccessKind, cardAccessLabel, isAmericasRated } from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
 import { use } from 'react'
@@ -92,6 +92,15 @@ export default function JobDetailPage({
   const needsUnlock = accessKind === 'region' && !unlockedPriceRegions.includes(cardRegion)
   const needsPayment = needsCardPayment || needsUnlock
   const accessLabel = cardAccessBlurb({ kind: accessKind, cardRegion, feeUsd: cardFeeUsd })
+  // One label for every surface: the premium (Americas-rated) cards say "Access Americas Jobs", which
+  // is what the money buys; a local card says "Open This Card".
+  const paymentLabel = cardAccessLabel({
+    kind: accessKind,
+    feeUsd: cardFeeUsd,
+    cardRegion,
+    americasRated: isAmericasRated(job),
+    open: isPaid || unlockedPriceRegions.includes(cardRegion),
+  })
 
   async function handleApply() {
     setError(null)
@@ -295,11 +304,9 @@ export default function JobDetailPage({
                         ? 'Redirecting...'
                         : isClosed
                           ? 'Slots full'
-                          : needsUnlock
-                            ? `Pay ${trainingFee} to Access ${cardRegion} Prices`
-                            : needsCardPayment
-                              ? `Pay ${trainingFee} to Open This Card`
-                              : `Pay ${trainingFee} to Start Training`}
+                          : needsPayment
+                            ? paymentLabel.button
+                            : `Pay ${trainingFee} to Start Training`}
                     </Button>
                     <Button
                       render={<Link href="/profile" />}

@@ -139,6 +139,36 @@ const JOB_UNIT_NAMES: Record<JobRegion, string> = {
   Asia: 'Asian queues',
 }
 
+/**
+ * The Americas rate each premium card pays, whichever board it sits on.
+ *
+ * The platform's instruction, in its words: the cards that used to charge a training fee are converted
+ * "to the rates of America", and opening one costs the pay-to-access-American-region payment. So these
+ * six cards pay Americas money everywhere — $46–$72, the Americas band — and the fee on them is the
+ * Americas price of access, not a training charge and not the local tier's fee.
+ *
+ * They keep the *role* they had (invoice entry, content review, market research, transcription, shelf
+ * labels, support translation), because the work did not change — only what it is worth and what it
+ * costs to open.
+ */
+const PREMIUM_AMERICAS_RATE: Record<JobRegion, RegionPay> = {
+  // Africa, Europe and Asia each carry one set of premium cards; the Americas carries its own at the
+  // same rates, so the band holds on every board.
+  Africa: { data: 52, review: 64, research: 72, transcription: 56, labels: 46, translation: 60 },
+  Americas: { data: 52, review: 64, research: 72, transcription: 56, labels: 46, translation: 60 },
+  Europe: { data: 52, review: 64, research: 72, transcription: 56, labels: 46, translation: 60 },
+  Asia: { data: 52, review: 64, research: 72, transcription: 56, labels: 46, translation: 60 },
+}
+
+/**
+ * What opening a premium card costs: the Americas price of access.
+ *
+ * Deliberately the Americas figure on every board. A member in Kenya sees an American-rated card and
+ * pays the American access price to open it — that is the whole point of the card, and charging the
+ * local $4 for American money would be giving the premium rate away.
+ */
+export const PREMIUM_ACCESS_FEE_USD = 12
+
 /** Build one region's six cards. Kept as a function so ids and region fields cannot drift. */
 type RegionPay = {
   data: number
@@ -151,6 +181,10 @@ type RegionPay = {
 
 function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
   const fee = REGION_FEE[region]
+  // The premium cards — the six that used to charge a training fee — are priced at the Americas rate
+  // on every board and charge the Americas access fee. `premium` is the rate/fee pair they use.
+  const premium = PREMIUM_AMERICAS_RATE[region]
+  const premiumFee = PREMIUM_ACCESS_FEE_USD
   const closesAt = new Date(Date.now() + 21 * 86400_000).toISOString()
 
   return [
@@ -166,12 +200,12 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Convert every date to ISO 8601 and every amount to two decimals',
         'Flag duplicate invoices instead of deleting them',
       ],
-      payAmountUsd: pay.data,
+      payAmountUsd: premium.data,
       estimatedMinutes: 180,
       capacity: 40,
       slotsRemaining: 33,
       trainingRequired: true,
-      trainingFeeUsd: fee,
+      trainingFeeUsd: premiumFee,
       trainingNotes: sections(
         region,
         `These are real supplier invoices from businesses operating in ${JOB_REGION_LABELS[region]}. The template is fixed: supplier, invoice number, date, subtotal, tax, total. You are not deciding what is owed — you are copying what the paper says, exactly, in a shape a bookkeeper can reconcile.`,
@@ -196,12 +230,12 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Tag breaches by rule number, not by opinion',
         'Escalate anything that looks like a counterfeit or a safety issue',
       ],
-      payAmountUsd: pay.review,
+      payAmountUsd: premium.review,
       estimatedMinutes: 210,
       capacity: 30,
       slotsRemaining: 26,
       trainingRequired: true,
-      trainingFeeUsd: fee,
+      trainingFeeUsd: premiumFee,
       trainingNotes: sections(
         region,
         `The client sells into ${JOB_REGION_LABELS[region]} and the policy is written for that market's rules: what can be claimed about a health product, what counts as a prohibited category, what a "Genuine" badge requires. Policy is applied as written, not as you would write it.`,
@@ -226,12 +260,12 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Note promo conditions (minimum spend, membership, dates) in the notes column',
         'Mark anything you could not confirm as unavailable rather than估 guessing',
       ],
-      payAmountUsd: pay.research,
+      payAmountUsd: premium.research,
       estimatedMinutes: 240,
       capacity: 25,
       slotsRemaining: 20,
       trainingRequired: true,
-      trainingFeeUsd: fee,
+      trainingFeeUsd: premiumFee,
       trainingNotes: sections(
         region,
         `The deliverable is a decision input: a client will set their ${JOB_REGION_LABELS[region]} launch price from this sheet. A price you did not see is worse than a blank, because it will be trusted.`,
@@ -255,12 +289,12 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Write amounts and phone numbers exactly as spoken, then as digits in the notes column',
         'Mark unintelligible passages as [inaudible] rather than reconstructing them',
       ],
-      payAmountUsd: pay.transcription,
+      payAmountUsd: premium.transcription,
       estimatedMinutes: 200,
       capacity: 35,
       slotsRemaining: 29,
       trainingRequired: true,
-      trainingFeeUsd: fee,
+      trainingFeeUsd: premiumFee,
       trainingNotes: sections(
         region,
         `The calls come from a ${JOB_REGION_LABELS[region]} support line, so the audio carries ${MARKET_DETAIL[region].speech}. Your transcript is evidence in a dispute about what a customer was promised, which is why verbatim matters more than readable.`,
@@ -284,12 +318,12 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Mark each tag as matching, mismatched or unreadable against the product above it',
         'Leave glare and cropped tags in a separate class rather than guessing the number',
       ],
-      payAmountUsd: pay.labels,
+      payAmountUsd: premium.labels,
       estimatedMinutes: 220,
       capacity: 30,
       slotsRemaining: 24,
       trainingRequired: true,
-      trainingFeeUsd: fee,
+      trainingFeeUsd: premiumFee,
       trainingNotes: sections(
         region,
         `The audit answers one question for the ${JOB_REGION_LABELS[region]} retailer: is the shelf telling the truth? A tag that is boxed but misclassified is worse than one left unlabelled, because the client acts on it. ${MARKET_DETAIL[region].shelf} is the case this queue is built around.`,
@@ -313,12 +347,12 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Flag any reply whose meaning depends on a local term with no clean equivalent',
         'Leave a glossary entry for every recurring term you had to decide once',
       ],
-      payAmountUsd: pay.translation,
+      payAmountUsd: premium.translation,
       estimatedMinutes: 210,
       capacity: 25,
       slotsRemaining: 21,
       trainingRequired: true,
-      trainingFeeUsd: fee,
+      trainingFeeUsd: premiumFee,
       trainingNotes: sections(
         region,
         `These replies go straight to customers in ${JOB_REGION_LABELS[region]}, so a mistranslated refund amount is a real dispute. The pair is ${MARKET_DETAIL[region].pair}; the register is polite and plain, and the customer is often already angry.`,

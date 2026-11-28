@@ -11,7 +11,7 @@ import { jobHasTraining,
 } from '@/lib/afterworks-data'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { cardAccessKind } from '@/lib/price-access'
+import { cardAccessLabel, cardAccessKind, isAmericasRated } from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
 function closingLabel(closesAt: string): { text: string; urgent: boolean } {
@@ -40,6 +40,10 @@ export function JobCard({ job }: { job: Job }) {
   const regionUnlocked = Boolean(job.region && unlockedPriceRegions.includes(String(job.region)))
   // A card is open when: it costs nothing, its fee is paid, or its region is paid for.
   const cardOpen = isPaid || cardAccess === 'free' || regionUnlocked
+  // The premium cards pay Americas rates wherever they sit, so their price is American-region access.
+  const americasRated = isAmericasRated(job)
+  const accessFee = cardAccess === 'free' ? 0 : trainingFeeUsdFor(job.trainingFeeUsd)
+  const label = cardAccessLabel({ kind: cardAccess, feeUsd: accessFee, cardRegion: String(job.region ?? ''), americasRated, open: cardOpen })
 
   const closing = closingLabel(job.closesAt)
   const isClosed = job.status !== 'open' || job.slotsRemaining <= 0
@@ -91,9 +95,7 @@ export function JobCard({ job }: { job: Job }) {
           cardOpen ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary border border-primary/20'
         }`}>
           {jobHasTraining(job) ? <GraduationCap className="size-3.5" /> : <Lock className="size-3.5" />}
-          {cardOpen
-            ? `${cardAccess === 'region' ? `${job.region} prices` : 'Card'} unlocked ✓`
-            : `Pay ${trainingFee} to open this card`}
+          {label.badge}
         </div>
       ) : (
         <div className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-1 text-xs font-medium text-muted-foreground relative z-10 pointer-events-none">
@@ -121,7 +123,7 @@ export function JobCard({ job }: { job: Job }) {
           ) : !cardOpen ? (
             <Button render={<Link href={`/training/${job.id}`} />} variant="default" size="sm" className="w-full gap-2">
               {jobHasTraining(job) ? <GraduationCap className="size-4" /> : <Lock className="size-4" />}
-              {cardAccess === 'region' ? `Pay ${trainingFee} to Access ${job.region} Prices` : `Pay ${trainingFee} to Open This Card`}
+              {label.button}
             </Button>
           ) : (
             <Button render={<Link href={`/training/${job.id}`} />} variant="secondary" size="sm" className="w-full gap-2">

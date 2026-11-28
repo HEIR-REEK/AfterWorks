@@ -178,11 +178,11 @@ export async function POST(req: NextRequest) {
       purpose: PRICE_ACCESS_PURPOSE,
       jobId: jobId || cardId,
       priceRegion: target,
-      // Return to the card the member was reading when they opened this from one; otherwise the
-      // page that sells the tiers.
+      // Always back to the card: the price is met on the card, so the payer returns to the card they
+      // were reading (there is no separate shop page to land on).
       returnPath: /^[A-Za-z0-9_-]{3,80}$/.test(targetCardId)
         ? `/training/${encodeURIComponent(targetCardId)}`
-        : `/prices?region=${encodeURIComponent(target)}`,
+        : '/jobs',
       metadata: { uid, jobId: jobId || cardId, priceRegion: target, purpose: PRICE_ACCESS_PURPOSE },
     })
   } catch (err) {

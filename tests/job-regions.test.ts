@@ -150,21 +150,22 @@ test('every region has its own cards, with its own content and price', () => {
   }
 })
 
-test('non-African regions are priced above Africa, which is the point of the split', () => {
+test('the ex-training cards pay Americas rates on every board', () => {
   const cards = seedRegionalJobs()
-  const byRegion = (region: string) => cards.filter((c) => c.region === region).map((c) => c.payAmountUsd)
-  const africa = byRegion('Africa')
-  for (const region of ['Americas', 'Europe', 'Asia']) {
-    const other = byRegion(region)
-    other.forEach((pay, index) => {
-      assert.ok(pay > africa[index]!, `${region} card ${index} (${pay}) should pay more than Africa (${africa[index]})`)
-    })
+  // The platform's conversion: the six cards that used to charge a training fee are repriced to
+  // Americas rates wherever they sit, and cost the Americas access fee to open. They are the whole
+  // seeded regional set, so each board's micro-work is premium.
+  for (const region of ['Africa', 'Americas', 'Europe', 'Asia'] as const) {
+    const premium = cards.filter((c) => c.region === region).map((c) => c.payAmountUsd)
+    assert.equal(premium.length, 6, `${region}: six premium cards`)
+    assert.ok(Math.min(...premium) >= 46, `${region}: premium cards pay Americas rates, found ${Math.min(...premium)}`)
+    assert.ok(Math.max(...premium) <= 75, `${region}: and inside the Americas ceiling, found ${Math.max(...premium)}`)
+    for (const card of cards.filter((c) => c.region === region)) {
+      assert.ok((card.trainingFeeUsd ?? 0) > 0, `${region}/${card.id}: a premium card states its access fee`)
+    }
   }
-  // And the ordering the platform asked for: Americas highest, then Europe, then Asia.
-  const highest = (region: string) => Math.max(...byRegion(region))
-  assert.ok(highest('Americas') > highest('Europe'))
-  assert.ok(highest('Europe') > highest('Asia'))
-  assert.ok(highest('Asia') > highest('Africa'))
+  // The bands still hold for the *unpriced* cards — the 100 listings — which is where a region's own
+  // economy is expressed. Checked in `listing-cards.test.ts`, where those cards are built.
 })
 
 test('every seeded assessment question is answerable and internally consistent', () => {

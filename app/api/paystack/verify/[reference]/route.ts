@@ -79,8 +79,14 @@ function expectedSubunitsFor(stored: StoredTransaction, metadata?: Record<string
  * have open.
  */
 
-/** `aw_tr_` is the retired per-card training charge; `aw_px_` is a region price unlock. */
-const REFERENCE_PATTERN = /^aw_(tr|px)_[A-Za-z0-9]{4,32}$/
+/**
+ * The three charge kinds this server mints:
+ *  • `aw_tr_` — the retired per-card training charge (still honoured);
+ *  • `aw_ca_` — **per-card access**: pay this card's fee, that card opens. The same rule as the old
+ *    training fee, reused for cards that carry a price;
+ *  • `aw_px_` — a whole region's prices.
+ */
+const REFERENCE_PATTERN = /^aw_(tr|ca|px)_[A-Za-z0-9]{4,32}$/
 
 type PaystackVerify = {
   status?: boolean
@@ -162,6 +168,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ refe
     const targetRegion = (stored.priceRegion || metadataRegion || requestedRegion) as PayRegion
     const KNOWN: PayRegion[] = ['Africa', 'Americas', 'Europe', 'Asia']
     const isPriceAccess = stored.priceRegion !== '' || metadataRegion !== '' || reference.startsWith('aw_px_')
+    // A card charge names *no* region on its row, by design: it buys one card, not a board. The card
+    // it buys is the one the server wrote on the row (or the one Paystack carries), never a card the
+    // caller nominates afterwards.
+    const isCardAccess = !isPriceAccess && (reference.startsWith('aw_ca_') || stored.jobId !== '' || (typeof tx.metadata?.jobId === 'string' && tx.metadata.jobId !== ''))
 
     // The charge must belong to the member verifying it, and it must be a charge for *something*.
     const metadataUid = typeof tx.metadata?.uid === 'string' ? tx.metadata.uid : ''
@@ -179,7 +189,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ refe
     // it was opened from is context, not a claim on the money.
     const binding = isPriceAccess
       ? null
-      : resolvePaymentBinding({
+      : isCardAccess
+        ? resolvePaymentBinding({
+            // A card charge is bound to its card exactly as the old training fee was: the requested
+            // card must match the stored/metadata card, and a mismatch is refused, not guessed.
+            requestedJobId: jobIdParam,
+            storedJobId: stored.jobId,
+            metadataJobId: typeof tx.metadata?.jobId === 'string' ? tx.metadata.jobId : '',
+            uid,
+            storedUserId: stored.userId,
+            metadataUserId: metadataUid,
+          })
+        : resolvePaymentBinding({
           requestedJobId: jobIdParam,
           storedJobId: stored.jobId,
           metadataJobId: typeof tx.metadata?.jobId === 'string' ? tx.metadata.jobId : '',
@@ -261,10 +282,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ refe
 
     await firestore
       .notifyUser(uid, {
-        title: isPriceAccess ? `${targetRegion} job prices unlocked` : 'Training payment confirmed',
+        title: isPriceAccess ? `${targetRegion} job prices unlocked` : 'Job card unlocked',
         body: isPriceAccess
           ? `Your payment was confirmed. Cards on the ${targetRegion} board now pay ${targetRegion} prices — open the board to see them.`
-          : 'Your payment was confirmed for this job card. Training and assessment unlock once your identity verification is approved.',
+          : 'Your payment was confirmed. This job card is open: its course and its paid task unlock once your identity verification is approved.',
         tone: 'success',
         link: isPriceAccess ? '/jobs' : `/training/${encodeURIComponent(jobId)}`,
       })
@@ -279,6 +300,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ refe
       reference,
       jobId,
       priceRegion: isPriceAccess ? targetRegion : '',
+      // `paid: true` for a card charge means "this card is open", which is what the page checks.
+      purpose: isPriceAccess ? 'region_access' : 'card_access',
       amountKes: Math.round(paidSubunits / 100),
       currency: tx.currency ?? 'KES',
     })

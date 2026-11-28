@@ -20,6 +20,8 @@ import { AssessmentQuiz } from '@/components/assessment-quiz'
 import { TrainingModules, readTrainingProgress } from '@/components/training-modules'
 import { formatKesValue, formatUsd, jobHasTraining, trainingFeeKesFor, trainingFeeUsdFor } from '@/lib/afterworks-data'
 import { authedFetch, describeError } from '@/lib/client-api'
+import { cardAccessKind } from '@/lib/price-access'
+import type { PayRegion } from '@/lib/pay-regions'
 
 // Kept per-tab and short-lived: it is only a pointer to a pending Paystack charge that the server
 // can re-verify at any time, so it does not belong in localStorage where it would outlive the session.
@@ -81,6 +83,7 @@ function PaystackCheckoutSection({
   errorMsg: string | null
   setErrorMsg: (msg: string | null) => void
 }) {
+  const isRegionCharge = priceRegion !== ''
   const amountKes = trainingFeeKesFor(feeUsd)
   const amountUsd = trainingFeeUsdFor(feeUsd)
   const popupRef = useRef<Window | null>(null)
@@ -123,7 +126,7 @@ function PaystackCheckoutSection({
         '/api/paystack/initialize',
         // The charge buys a *region's* prices, so the region is what is named. The server decides
         // whether that tier may be sold at all (not the member's own board, not one already held).
-        { method: 'POST', body: { priceRegion, jobId, cardId: jobId }, timeoutMs: 20_000 },
+        { method: 'POST', body: priceRegion ? { priceRegion, jobId } : { jobId }, timeoutMs: 20_000 },
       )
       rememberReference(jobId, data.reference)
       setPayState('awaiting_payment')
@@ -203,12 +206,13 @@ function PaystackCheckoutSection({
         </div>
         <div className="flex flex-col gap-1">
           <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            Unlock {priceRegion} Job Prices
+            {isRegionCharge ? `Access ${priceRegion} Job Prices` : 'Open This Job Card'}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground max-w-md leading-relaxed">
-            This card is priced for {priceRegion}. Pay once to access {priceRegion} job prices and its
-            cards — including this one — pay {priceRegion} rates. No VPN, and no changing where you
-            connect from. The course and the task open as soon as the payment is confirmed.
+            {isRegionCharge
+              ? `This card is priced for ${priceRegion}. Pay once to access ${priceRegion} job prices and its cards — including this one — pay ${priceRegion} rates. No VPN, and no changing where you connect from.`
+              : 'This card carries an access fee. Pay it once to open this card — its course and its paid task — wherever you connect from.'}{' '}
+            The course and the task open as soon as the payment is confirmed.
           </p>
         </div>
       </div>
@@ -216,10 +220,12 @@ function PaystackCheckoutSection({
       {/* Pricing summary */}
       <div className="rounded-xl border border-border p-5 bg-muted/20 flex flex-col gap-3">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-medium text-foreground">{priceRegion} Job Price Access</span>
+          <span className="font-medium text-foreground">{isRegionCharge ? `${priceRegion} Job Price Access` : 'Job Card Access'}</span>
           <div className="flex flex-col items-end">
             <span className="font-mono text-lg font-bold text-primary">{formatKesValue(amountKes)}</span>
-            <span className="text-[11px] text-muted-foreground">≈ {formatUsd(amountUsd)} · one region, paid once</span>
+            <span className="text-[11px] text-muted-foreground">
+              ≈ {formatUsd(amountUsd)} · {isRegionCharge ? 'one region, paid once' : 'this card, paid once'}
+            </span>
           </div>
         </div>
 
@@ -281,14 +287,16 @@ function PaystackCheckoutSection({
         ) : (
           <>
             <CreditCard className="size-5" />
-            Pay {formatKesValue(amountKes)} to unlock {priceRegion} prices
+            {isRegionCharge ? `Pay ${formatKesValue(amountKes)} to access ${priceRegion} prices` : `Pay ${formatKesValue(amountKes)} to open this card`}
           </>
         )}
       </Button>
 
       <p className="text-center text-xs text-muted-foreground">
         The course and the task unlock after payment and identity verification are both complete.
-        Paying once opens every {priceRegion}-priced card, not only this one.
+        {isRegionCharge
+          ? `Paying once opens every ${priceRegion}-priced card, not only this one.`
+          : 'Paying once opens this card only.'}
       </p>
 
       {/* Last resort for a charge that settled while the redirect never made it home: let the
@@ -612,16 +620,20 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
   const cardRegion = String((job as { region?: string }).region ?? '')
   const unlockedRegion = cardRegion !== '' && unlockedPriceRegions.includes(cardRegion)
   const cardFeeUsd = Number(job.trainingFeeUsd ?? 0) || 0
-  // Priced, unpaid, and outside the region the member already works → the fee is the way in.
-  const needsUnlock = cardFeeUsd > 0 && !unlockedRegion
-  // Priced, unpaid, and a training card → the classic per-card fee gate, unchanged.
-  const needsTrainingPayment = hasTraining && !isJobPaid(job.id)
-  const isPaid = !needsUnlock && !needsTrainingPayment
-  // Which region the checkout sells. For a foreign-priced card that is its own region; for a card on
-  // the member's own board the region is already held, so the server refuses the charge rather than
-  // taking money for something free — the button then reads as an unlock of that same board, which
-  // is honest about why nothing was taken.
-  const circleRegion = cardRegion || (jobRegion?.region ?? 'Africa')
+  const ownRegion = (jobRegion?.region ?? 'Africa') as PayRegion
+  // One rule decides what the money buys, and the checkout is driven by its answer:
+  //  • 'card'   — the card carries a fee on the member's own board: **pay this card's price, this card
+  //    opens.** The old training-fee card, reused exactly as it was.
+  //  • 'region' — the card is priced for another region: pay that board's prices and its cards open.
+  // Both are "paid cards"; the difference is the scope of what the payment unlocks.
+  const accessKind = cardAccessKind({ card: { region: cardRegion, trainingFeeUsd: cardFeeUsd, trainingRequired: hasTraining }, ownRegion })
+  const needsCardPayment = accessKind === 'card' && !isJobPaid(job.id)
+  const needsUnlock = accessKind === 'region' && !unlockedPriceRegions.includes(cardRegion)
+  const needsPayment = needsCardPayment || needsUnlock
+  const isPaid = !needsPayment
+  // A card charge is sent as the card (`jobId` alone); a region charge names the region. Sending a
+  // region for an own-board card was what made the checkout refuse to take the member's money.
+  const checkoutRegion = needsUnlock ? cardRegion || ownRegion : ''
 
   return (
     <div className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-6">
@@ -645,11 +657,11 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
           {needsUnlock
             ? `This card is priced for ${cardRegion || 'another region'} and is locked until you pay to access ${cardRegion || 'that region'} job prices. Once paid, its course and its paid task open for you — wherever you connect from.`
-            : hasTraining
-              ? needsTrainingPayment
-                ? `Pay this card's ${formatUsd(cardFeeUsd)} fee to open its training course and its paid task. Payment can be made before identity verification; the course and task open once the check is approved.`
-                : `Paid — the course and the task are open. Work through the course, then the task: its timer and what it pays are shown on the card.`
-              : `This job card has no training — it is assessment and application only. The assessment is a paid task: it runs on a timer, and finishing it credits your balance. Identity verification must be approved before it unlocks.`}
+            : needsCardPayment
+              ? `This card costs ${formatUsd(cardFeeUsd)} to open. Paying it opens this card's course and its paid task; both unlock once your identity verification is approved.`
+              : hasTraining
+                ? `Open — the course and the task are ready. Work through the course, then the task: its timer and what it pays are shown on the card.`
+                : `This job card has no training — it is assessment and application only. The assessment is a paid task: it runs on a timer, and finishing it credits your balance. Identity verification must be approved before it unlocks.`}
         </p>
 
         {/* ── ASSESSMENT-ONLY CARD (no training, no fee) ── */}
@@ -685,7 +697,7 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
             {isMounted ? (
               <PaystackCheckoutSection
                 jobId={job.id}
-                priceRegion={circleRegion}
+                priceRegion={checkoutRegion}
                 feeUsd={cardFeeUsd}
                 userEmail={userEmail}
                 onVerifySuccess={verifyReference}

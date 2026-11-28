@@ -144,6 +144,9 @@ export async function POST(req: NextRequest) {
     const metadataRegion = String(verified.data.metadata?.priceRegion ?? '')
     const targetRegion = storedRegion || metadataRegion
     const isPriceAccess = targetRegion !== ''
+    // A card charge names a card and no region; a region charge the reverse. The webhook must grant
+    // the same thing verify would, or a member can pay and stay locked when the redirect never lands.
+    const isCardAccess = !isPriceAccess && jobId !== ''
     if (isPriceAccess && (storedRegion && metadataRegion && storedRegion !== metadataRegion)) {
       await txRef.set({ status: 'binding_conflict', checkedAt: new Date().toISOString() }, { merge: true })
       await firestore.createAuditEntry('PAYMENT_WEBHOOK_BINDING_CONFLICT', { reference, storedRegion, metadataRegion }, 'Paystack Webhook')
@@ -167,6 +170,8 @@ export async function POST(req: NextRequest) {
         amountUsd: Number(stored.amountUsd ?? 0) || 0,
         actorEmail: payer,
       })
+    } else if (isCardAccess) {
+      await firestore.recordPaidTrainingAdmin(uid, jobId)
     } else {
       // A retired per-card training charge. Honoured exactly as it was, so a member who paid before
       // the rule changed still gets the card they bought.
@@ -190,10 +195,10 @@ export async function POST(req: NextRequest) {
 
     await firestore
       .notifyUser(uid, {
-        title: isPriceAccess ? `${targetRegion} job prices unlocked` : 'Training payment confirmed',
+        title: isPriceAccess ? `${targetRegion} job prices unlocked` : 'Job card unlocked',
         body: isPriceAccess
           ? `We confirmed your payment. Cards on the ${targetRegion} board now pay ${targetRegion} prices.`
-          : 'We confirmed your payment for this job card. Training and assessment unlock once your identity verification is approved.',
+          : 'We confirmed your payment. This job card is open: its course and its paid task unlock once your identity verification is approved.',
         tone: 'success',
         link: isPriceAccess ? '/jobs' : `/training/${encodeURIComponent(jobId)}`,
       })

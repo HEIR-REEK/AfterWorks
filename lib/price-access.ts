@@ -126,3 +126,68 @@ export const PRICE_ACCESS_PURPOSE = 'price_access'
 
 /** The profile field the entitlement lands in. */
 export const UNLOCKED_PRICE_REGIONS_FIELD = 'unlockedPriceRegions'
+
+// ─── Which kind of access a card needs ───────────────────────────────────────
+
+/**
+ * What a card asks for before it opens. One rule, three answers, no overlap.
+ *
+ *  • `free`   — the card states no fee. Nothing to pay (most of every board).
+ *  • `card`   — the card states a fee and sits on a board the member already works. **This is the
+ *               old training-fee card**, reused exactly as it was: pay *that card's* price, and that
+ *               card opens. The platform's words: "if you want to open that card you need to pay".
+ *  • `region` — the card is priced for another region. Paying the *region's* tier opens every card
+ *               on that board — the "access another region's prices without a VPN" rule.
+ *
+ * Why this exists as one function: the two cases were being collapsed into `region`, so a Kenyan
+ * member opening a $4 African card was told to "unlock Africa prices" — a board they were already
+ * standing on — and the checkout then refused to take the money. The fee had nothing to attach to.
+ */
+export type CardAccessKind = 'free' | 'card' | 'region'
+
+export function cardAccessKind(input: {
+  card: { region?: unknown; trainingFeeUsd?: unknown; trainingRequired?: unknown } | null | undefined
+  /** The region whose board this member works by default (their own). */
+  ownRegion: PayRegion
+}): CardAccessKind {
+  const fee = Number(input.card?.trainingFeeUsd ?? 0) || 0
+  if (fee <= 0) return 'free'
+  const cardRegion = String(input.card?.region ?? '').trim()
+  // A global card, or one on the member's own board, is paid for card by card.
+  if (cardRegion === '' || cardRegion === input.ownRegion) return 'card'
+  return 'region'
+}
+
+/**
+ * The price of opening one card — the reused training fee.
+ *
+ * Capped by the board's ceiling like every other charge into the platform (`REGION_PAY_CEILING`), so
+ * a fee written for the Americas cannot be charged for an African card. Never zero for a priced card:
+ * "pay nothing to open a paid card" is the bug this whole file exists to prevent.
+ */
+export function cardAccessFeeUsd(
+  card: { trainingFeeUsd?: number | null } | null | undefined,
+  region: PayRegion,
+): number {
+  const stated = Number(card?.trainingFeeUsd ?? 0) || 0
+  if (stated <= 0) return 0
+  return trainingFeeForRegion({ trainingFeeUsd: stated }, region)
+}
+
+/** The marker written on a per-card access charge, distinct from a whole-region purchase. */
+export const CARD_ACCESS_PURPOSE = 'card_access'
+
+/**
+ * How to describe the charge, for the checkout and the card button.
+ *
+ * The two sentences are deliberately different, because the two things are: one buys a card, the
+ * other buys a whole board's prices. Confusing them is what made "unlock Africa prices" appear to a
+ * member already on the Africa board.
+ */
+export function cardAccessBlurb(input: { kind: CardAccessKind; cardRegion: string; feeUsd: number }): string {
+  if (input.kind === 'card') return `Pay $${input.feeUsd.toFixed(2)} to open this card.`
+  if (input.kind === 'region') {
+    return `Pay $${input.feeUsd.toFixed(2)} to access ${input.cardRegion} job prices — every card on that board, no VPN.`
+  }
+  return 'Nothing to pay on this card.'
+}

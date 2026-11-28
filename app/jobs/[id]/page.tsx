@@ -26,6 +26,8 @@ import {
   trainingFeeUsdFor,
   Application,
 } from '../../../lib/afterworks-data'
+import { cardAccessBlurb, cardAccessKind } from '@/lib/price-access'
+import type { PayRegion } from '@/lib/pay-regions'
 
 import { use } from 'react'
 
@@ -77,9 +79,19 @@ export default function JobDetailPage({
   // another region is the new gate: the money is the way in, not a VPN.
   const cardRegion = String((job as { region?: string }).region ?? '')
   const ownRegion = String(jobRegion?.region ?? '')
-  const foreignPriced = cardRegion !== '' && cardRegion !== ownRegion
-  const unlocked = cardRegion !== '' && unlockedPriceRegions.includes(cardRegion)
-  const needsUnlock = foreignPriced && !unlocked
+  const cardFeeUsd = Number(job.trainingFeeUsd ?? 0) || 0
+  // Two kinds of paid card, decided by one rule (`cardAccessKind`), so this page and the checkout
+  // cannot disagree about what the money buys:
+  //  • 'card'   — the reused training fee: pay this card's price, this card opens. Your own board.
+  //  • 'region' — priced for another region: pay that board's prices and its cards open.
+  const accessKind = cardAccessKind({
+    card: { region: cardRegion, trainingFeeUsd: cardFeeUsd, trainingRequired: hasTraining },
+    ownRegion: (ownRegion || 'Africa') as PayRegion,
+  })
+  const needsCardPayment = accessKind === 'card' && !isPaid
+  const needsUnlock = accessKind === 'region' && !unlockedPriceRegions.includes(cardRegion)
+  const needsPayment = needsCardPayment || needsUnlock
+  const accessLabel = cardAccessBlurb({ kind: accessKind, cardRegion, feeUsd: cardFeeUsd })
 
   async function handleApply() {
     setError(null)
@@ -284,8 +296,10 @@ export default function JobDetailPage({
                         : isClosed
                           ? 'Slots full'
                           : needsUnlock
-                            ? `Pay ${trainingFee} to Unlock ${cardRegion} Prices`
-                            : `Pay ${trainingFee} to Start Training`}
+                            ? `Pay ${trainingFee} to Access ${cardRegion} Prices`
+                            : needsCardPayment
+                              ? `Pay ${trainingFee} to Open This Card`
+                              : `Pay ${trainingFee} to Start Training`}
                     </Button>
                     <Button
                       render={<Link href="/profile" />}
@@ -299,7 +313,9 @@ export default function JobDetailPage({
                     <p className="text-center text-xs text-muted-foreground">
                       {needsUnlock
                         ? `This card is priced for ${cardRegion}. Paying ${trainingFee} opens ${cardRegion} job prices for you — no VPN needed — and the course and task open once your identity review is approved.`
-                        : `Paying ${trainingFee} opens this card's course and its paid task. Payment can be made now; both open once your identity review is approved.`}
+                        : needsCardPayment
+                          ? `This card costs ${trainingFee} to open. Paying it opens this card's course and its paid task; both unlock once your identity review is approved.`
+                          : `Paying ${trainingFee} opens this card's course and its paid task. Payment can be made now; both open once your identity review is approved.`}
                     </p>
                   </div>
                 ) : (
@@ -325,12 +341,14 @@ export default function JobDetailPage({
                     : isClosed
                       ? 'Slots full'
                       : needsUnlock
-                        ? `Pay ${trainingFee} to Unlock ${cardRegion} Prices`
-                        : hasTraining
-                          ? isPaid
-                            ? 'Continue Training & Assessment'
-                            : `Pay ${trainingFee} to Unlock Training`
-                          : 'Take Assessment to Apply'}
+                        ? `Pay ${trainingFee} to Access ${cardRegion} Prices`
+                        : needsCardPayment
+                          ? `Pay ${trainingFee} to Open This Card`
+                          : hasTraining
+                            ? isPaid
+                              ? 'Continue Training & Assessment'
+                              : `Pay ${trainingFee} to Unlock Training`
+                            : 'Take Assessment to Apply'}
                 </Button>
               )}
 
@@ -343,7 +361,7 @@ export default function JobDetailPage({
 
               {!application && !isClosed && (
                 <p className="mt-3 text-center text-xs text-muted-foreground">
-                  No charge to submit an application. A card that shows a fee must be paid before its course and task open — for a card from another region, that payment unlocks that region’s prices, not just this card. Your saved professional details are attached automatically.
+                  No charge to submit an application. A card that shows a fee must be paid before it opens: on your own board that fee opens the card itself; on a card priced for another region it opens that region’s prices. Your saved professional details are attached automatically.
                 </p>
               )}
             </div>

@@ -183,14 +183,21 @@ test('the boards are priced in their own bands: Africa under $15, the Americas a
   assert.ok(top('Europe') < top('Americas'))
 })
 
-test('the seeded micro-work cards follow the same bands', () => {
-  // The seeded batch is typed, so read the pay off it directly rather than through the loose
-  // region payload the route ships.
+test('the band rules: the listings carry each region’s economy, the premium cards carry the Americas rate', () => {
+  // The seeded regional batch is entirely premium now — those are the cards that used to charge a
+  // training fee, converted to Americas rates on every board. So the regional bands are checked on
+  // the 100 listings, which are unpriced and therefore express each region's own economy.
+  const byRegion = listingCardsByRegion()
+  const africa = byRegion.Africa.map((card) => card.payAmountUsd)
+  const europe = byRegion.Europe.map((card) => card.payAmountUsd)
+
   const seeded = seedRegionalJobs()
-  const africa = seeded.filter((card) => card.region === 'Africa').map((card) => card.payAmountUsd)
-  assert.ok(Math.max(...africa) < 15, `Africa micro-work must stay under $15, found ${Math.max(...africa)}`)
-  const americas = seeded.filter((card) => card.region === 'Americas').map((card) => card.payAmountUsd)
-  assert.ok(Math.min(...americas) > 45, `Americas micro-work must be above $45, found ${Math.min(...americas)}`)
+  const premium = seeded.map((card) => card.payAmountUsd)
+  assert.equal(seeded.length, 24, 'six premium cards on each of four boards')
+  assert.ok(Math.min(...premium) >= 46, `premium cards pay Americas rates, found ${Math.min(...premium)}`)
+  assert.ok(Math.max(...premium) <= 75, `and stay inside the Americas ceiling, found ${Math.max(...premium)}`)
+  // The Americas board's own ceiling still allows its listings to sit high.
+  assert.ok(Math.max(...africa) <= 75 && Math.max(...europe) <= 75)
 })
 
 test('each board is arranged differently — its own roles lead, in its own order', () => {

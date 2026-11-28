@@ -195,13 +195,14 @@ test('every route that can start or finish a card’s work enforces the fee', ()
 test('the card page gates on the fee and admits it in words', () => {
   const page = readFileSync('app/jobs/[id]/page.tsx', 'utf8')
   assert.match(page, /cardAccessKind\(/, 'one rule decides what the money buys')
-  assert.match(page, /Pay \$\{trainingFee\} to Open This Card/, 'an own-board card button says "open this card"')
-  assert.match(page, /Pay \$\{trainingFee\} to Access \$\{cardRegion\} Prices/, 'and a foreign card button says "access that region"')
+  // The button text now comes from one shared label function, so every surface agrees.
+  assert.match(page, /cardAccessLabel\(/, 'the job page uses the shared label')
+  assert.match(page, /paymentLabel\.button/, 'and renders its button text')
   const training = readFileSync('app/training/[id]/page.tsx', 'utf8')
   assert.match(training, /const isPaid = !needsPayment/, 'the training page keeps the pay gate')
   assert.match(training, /const needsCardPayment = accessKind === 'card' && !isJobPaid\(job\.id\)/, 'a card fee gates its own card')
   assert.match(training, /\{!isPaid && \(/, 'and renders the checkout when it is unpaid')
-  assert.match(training, /isRegionCharge \? `Access \$\{priceRegion\} Job Prices` : 'Open This Job Card'/, 'the checkout is labelled for what it sells')
+  assert.match(training, /Access Americas Jobs/, 'the checkout names Americas access for a premium card')
 })
 
 // ─── The reused training-fee card: pay to open *this* card ───────────────────
@@ -237,17 +238,21 @@ test('a card with no fee needs no access at all, in any direction', async () => 
   assert.equal(cardAccessKind({ card: null, ownRegion: 'Africa' }), 'free')
 })
 
-test('the Africa board’s six ex-training cards each cost their own $4', async () => {
+test('the Africa board’s six ex-training cards are American-rated and cost the American access fee', async () => {
   const { cardAccessKind, cardAccessFeeUsd } = await import('@/lib/price-access')
-  const { seedRegionalJobs } = await import('@/lib/regional-jobs')
+  const { seedRegionalJobs, PREMIUM_ACCESS_FEE_USD } = await import('@/lib/regional-jobs')
   const priced = (seedRegionalJobs() as { region?: string; trainingFeeUsd?: number; payAmountUsd?: number }[]).filter(
     (card) => card.region === 'Africa' && Number(card.trainingFeeUsd ?? 0) > 0,
   )
   assert.equal(priced.length, 6, 'the six cards that used to require a training fee')
+  // The conversion: those cards now pay Americas money on the Africa board...
   for (const card of priced) {
+    assert.ok((card.payAmountUsd ?? 0) >= 46, `premium card pays Americas rates, found ${card.payAmountUsd}`)
+    // ...and opening one is still a per-card purchase, at the American price of access.
     assert.equal(cardAccessKind({ card: { ...card, trainingRequired: true }, ownRegion: 'Africa' }), 'card')
-    assert.equal(cardAccessFeeUsd(card, 'Africa'), 4, 'the $4 already on the card, unchanged')
+    assert.equal(cardAccessFeeUsd(card, 'Africa'), PREMIUM_ACCESS_FEE_USD)
   }
+  assert.equal(PREMIUM_ACCESS_FEE_USD, 12, 'the Americas access price')
 })
 
 test('the checkout accepts a per-card charge on the member’s own board', () => {
@@ -299,8 +304,8 @@ test('no member-facing surface offers to "unlock training" any more', () => {
 test('the board card states the price of opening the card, from the shared rule', () => {
   const card = readFileSync('components/job-card.tsx', 'utf8')
   assert.match(card, /cardAccessKind\(/, 'the board card uses the same rule as the checkout and server')
-  assert.match(card, /Pay \$\{trainingFee\} to Open This Card/, 'a per-card fee says what it opens')
-  assert.match(card, /Pay \$\{trainingFee\} to Access \$\{job\.region\} Prices/, 'and a foreign card names its region')
+  assert.match(card, /cardAccessLabel\(/, 'the board card uses the shared label')
+  assert.match(card, /label\.button/, 'and renders its button text')
   // The badge is driven by whether the card is *open*, not by whether it has modules.
   assert.match(card, /cardOpen/)
   assert.doesNotMatch(card, /Payment Required — /, 'the old fee badge is gone')
@@ -312,4 +317,46 @@ test('a paid card reads as open on the board, before any click', async () => {
   assert.equal(cardAccessKind({ card: { region: 'Africa', trainingFeeUsd: 0 }, ownRegion: 'Africa' }), 'free')
   assert.equal(cardAccessKind({ card: { region: 'Africa', trainingFeeUsd: 4 }, ownRegion: 'Africa' }), 'card')
   assert.equal(cardAccessKind({ card: { region: 'Americas', trainingFeeUsd: 12 }, ownRegion: 'Africa' }), 'region')
+})
+
+// ─── The conversion: ex-training cards at Americas rates ────────────────────
+
+test('the six ex-training cards pay Americas rates on every board and charge Americas access', async () => {
+  const { isAmericasRated, cardAccessLabel, cardAccessKind } = await import('@/lib/price-access')
+  const { seedRegionalJobs, PREMIUM_ACCESS_FEE_USD } = await import('@/lib/regional-jobs')
+
+  for (const region of ['Africa', 'Asia', 'Europe', 'Americas'] as const) {
+    const premium = (seedRegionalJobs() as { region?: string; payAmountUsd?: number; trainingFeeUsd?: number }[]).filter(
+      (card) => card.region === region,
+    )
+    assert.equal(premium.length, 6, `${region}: the six ex-training cards`)
+    for (const card of premium) {
+      assert.equal(isAmericasRated(card), true, `${region}: ${card.payAmountUsd} is an Americas rate`)
+      assert.equal(card.trainingFeeUsd, PREMIUM_ACCESS_FEE_USD, `${region}: the Americas access price`)
+    }
+  }
+
+  // What a member in Kenya reads on one of them: American pay, American access, no "open this card".
+  const label = cardAccessLabel({
+    kind: cardAccessKind({ card: { region: 'Africa', trainingFeeUsd: 12 }, ownRegion: 'Africa' }),
+    feeUsd: PREMIUM_ACCESS_FEE_USD,
+    cardRegion: 'Africa',
+    americasRated: true,
+    open: false,
+  })
+  assert.equal(label.button, 'Pay $12.00 to Access Americas Jobs')
+  assert.match(label.badge, /Americas rate/)
+  assert.doesNotMatch(label.button, /Open This Card/i, 'an American-rated card is not described as a local card')
+
+  // And an ordinary local card still reads as itself.
+  const local = cardAccessLabel({ kind: 'card', feeUsd: 4, cardRegion: 'Africa', americasRated: false, open: false })
+  assert.equal(local.button, 'Pay $4.00 to Open This Card')
+})
+
+test('there is no separate shop page — the price is met on the card', () => {
+  // The platform's correction: use the cards, do not build another surface to sell them from.
+  const init = readFileSync('app/api/paystack/initialize/route.ts', 'utf8')
+  assert.doesNotMatch(init, /\/prices/, 'the checkout no longer returns to a prices page')
+  const tabs = readFileSync('components/region-tabs.tsx', 'utf8')
+  assert.doesNotMatch(tabs, /href="\/prices"/, 'and the locked board does not link to one')
 })

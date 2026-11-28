@@ -191,3 +191,49 @@ export function cardAccessBlurb(input: { kind: CardAccessKind; cardRegion: strin
   }
   return 'Nothing to pay on this card.'
 }
+
+/**
+ * True when a card pays Americas money, wherever it sits on the board.
+ *
+ * The premium cards — the six per board that used to charge a training fee — were converted to
+ * Americas rates, so a member in Kenya sees an American-rated card on the African board. That is
+ * exactly what they asked to see, and the labels have to say it: "access Americas jobs", not "open
+ * this card", because the money buys American-region access, not a local card.
+ */
+export const AMERICAS_RATE_FLOOR_USD = 46
+
+export function isAmericasRated(card: { payAmountUsd?: unknown } | null | undefined): boolean {
+  const pay = Number(card?.payAmountUsd ?? 0) || 0
+  return pay >= AMERICAS_RATE_FLOOR_USD
+}
+
+/**
+ * The two strings a card shows for its payment, whichever surface renders it.
+ *
+ * One function so the board card, the job page and the training page cannot describe the same price
+ * differently — which is the failure that produced three rounds of wrong wording.
+ */
+export function cardAccessLabel(input: {
+  kind: CardAccessKind
+  feeUsd: number
+  cardRegion: string
+  americasRated: boolean
+  open: boolean
+}): { badge: string; button: string } {
+  const fee = `$${input.feeUsd.toFixed(2)}`
+  if (input.open) {
+    return {
+      badge: input.americasRated ? 'Americas jobs unlocked ✓' : 'Card unlocked ✓',
+      button: 'Continue',
+    }
+  }
+  if (input.kind === 'free') return { badge: '', button: 'Start' }
+  if (input.americasRated) {
+    // The premium conversion: an American-rated card, bought with American-region access.
+    return { badge: `Americas rate · ${fee} to access`, button: `Pay ${fee} to Access Americas Jobs` }
+  }
+  if (input.kind === 'region') {
+    return { badge: `Pay ${fee} to access ${input.cardRegion} prices`, button: `Pay ${fee} to Access ${input.cardRegion} Prices` }
+  }
+  return { badge: `Pay ${fee} to open this card`, button: `Pay ${fee} to Open This Card` }
+}

@@ -205,6 +205,21 @@ export const REGION_PAY_FLOOR: Partial<Record<PayRegion, number>> = {
  * one, the scalar is capped at the region's ceiling. Either way the result is rounded to cents, so
  * the number on the card and the number credited on approval cannot differ.
  */
+/**
+ * At or above this, a card is paying an **American rate**, and that rate travels with the card rather
+ * than being squeezed into whatever board the member happens to be standing on.
+ *
+ * This is the platform's decision, in its words: the ex-training cards were "adjusted to be like of
+ * american but they are in africa". So they are American-priced cards that *live in Africa* — the
+ * member pays the American access price to open one, and the card then pays what it says. Capping
+ * it to the African ceiling would have sold a $12 payment for $14 of work.
+ */
+export const AMERICAS_RATE_FLOOR_USD = 46
+
+export function isAmericasRatedRate(payUsd: unknown): boolean {
+  return (Number(payUsd ?? 0) || 0) >= AMERICAS_RATE_FLOOR_USD
+}
+
 export function payForRegion(
   card: { payAmountUsd: number; payByRegion?: RegionalPay | null },
   region: PayRegion,
@@ -305,11 +320,16 @@ export function validateRegionalPay(
  * remains the place to set a lower price deliberately.
  */
 export function trainingFeeForRegion(
-  card: { trainingFeeUsd?: number | null },
+  card: { trainingFeeUsd?: number | null; payAmountUsd?: number | null },
   region: PayRegion,
 ): number {
   const fee = Number(card.trainingFeeUsd ?? 0) || 0
   if (fee <= 0) return 0
+  // An American-rate card charges the American price of access, so its fee is not capped by the
+  // ceiling of the board it sits on — that cap exists to stop a local economy being charged another
+  // region's money, which is the opposite of what this card does. The card says so by paying an
+  // American rate *on this region's board*, which is what `isAmericasRatedRate` reads.
+  if (isAmericasRatedRate(card.payAmountUsd)) return round2(fee)
   return round2(Math.min(fee, REGION_PAY_CEILING[region]))
 }
 

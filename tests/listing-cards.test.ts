@@ -232,12 +232,19 @@ test('no card on the Africa board can be priced at or above $15', () => {
   const catalogue = [...seedJobs(), ...seedRegionalJobs(), ...listingCards()]
   const board = buildRegionalCatalogue(catalogue, { region: 'Africa', source: 'header' })
   const arranged = arrangeBoard('Africa', board.jobs)
-  const over = arranged.filter((card) => card.payAmountUsd >= 15)
-  assert.deepEqual(over.map((card) => `${card.id} $${card.payAmountUsd}`), [], 'no Africa card may reach $15')
-  // And the fee is money too: never above the same ceiling.
-  for (const card of arranged.filter((entry) => entry.trainingRequired)) {
+  // The exception the platform asked for: an American-rate card lives on the Africa board and pays
+  // its American rate. Everything else — the ordinary African work — stays under $15.
+  // By the rate it pays, not by the table it carries: the board may strip a table it has already
+  // applied, and a legacy card can never survive on this board above $14 anyway.
+  const americanRate = (card: { payAmountUsd?: unknown }) => Number(card.payAmountUsd ?? 0) >= 46
+  const over = arranged.filter((card) => card.payAmountUsd >= 15 && !americanRate(card))
+  assert.deepEqual(over.map((card) => `${card.id} $${card.payAmountUsd}`), [], 'no ordinary Africa card may reach $15')
+  // And the fee is money too: an ordinary card never charges above the same ceiling.
+  for (const card of arranged.filter((entry) => entry.trainingRequired && !americanRate(entry))) {
     assert.ok(Number(card.trainingFeeUsd ?? 0) <= 14, `${card.id} charges a fee above the Africa ceiling`)
   }
+  // The American-rate cards are the only ones above the band, and there are exactly six of them.
+  assert.equal(arranged.filter(americanRate).length, 6, 'six American-rate cards on the Africa board')
 })
 
 test('the Americas board sits above $45, global cards included', () => {

@@ -245,6 +245,47 @@ export const LOCAL_BOARD_BAND: Record<string, { min: number; max: number; kind: 
 }
 
 /**
+ * Why *any* paid card costs what it costs — the general case, which was the complaint.
+ *
+ * The premium cards got an explanation last round; every other card that charges a fee still just
+ * said "Pay $14.00 to open this card" and left the member to guess. A price with no reason reads as a
+ * charge, so each kind of card now states its own case:
+ *
+ *  • American-rate  → it is an American-priced card living on this board (see below).
+ *  • own board      → a one-off fee for this card's course and task, opening this card only.
+ *  • another region → the fee buys that region's prices.
+ *
+ * Returns '' only when there is genuinely nothing to buy.
+ */
+export function paidCardExplanation(input: {
+  kind: CardAccessKind
+  feeUsd: number
+  cardRegion: string
+  ownRegion: string
+  americasRated: boolean
+}): string {
+  if (input.kind === 'free' || !(input.feeUsd > 0)) return ''
+  const premium = premiumRateExplanation({
+    americasRated: input.americasRated,
+    cardRegion: input.cardRegion,
+    feeUsd: input.feeUsd,
+    ownRegion: input.ownRegion,
+  })
+  if (premium) return premium
+  const fee = `$${input.feeUsd.toFixed(2)}`
+  if (input.kind === 'region') {
+    return (
+      `This card is priced for ${input.cardRegion}, not ${input.ownRegion}. ` +
+      `One payment of ${fee} opens ${input.cardRegion} job prices — every card on that board — for good. No VPN needed.`
+    )
+  }
+  return (
+    `This card charges ${fee} once to open it — its course and its paid task — and it opens this card only. ` +
+    `Most cards on your board cost nothing; this is the kind that carries a fee.`
+  )
+}
+
+/**
  * Why an American-rated card is sitting in Africa, in the member's words rather than ours.
  *
  * The platform's instruction: the member must be told these are American-priced job cards, that the

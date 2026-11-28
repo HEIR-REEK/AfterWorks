@@ -20,7 +20,7 @@ import { AssessmentQuiz } from '@/components/assessment-quiz'
 import { TrainingModules, readTrainingProgress } from '@/components/training-modules'
 import { formatKesValue, formatUsd, jobHasTraining, trainingFeeKesFor, trainingFeeUsdFor } from '@/lib/afterworks-data'
 import { authedFetch, describeError } from '@/lib/client-api'
-import { cardAccessKind, isAmericasRated, premiumRateExplanation } from '@/lib/price-access'
+import { cardAccessKind, isAmericasRated, paidCardExplanation } from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
 // Kept per-tab and short-lived: it is only a pointer to a pending Paystack charge that the server
@@ -648,9 +648,10 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
   const americasRated = isAmericasRated(job)
   const premiumAccess = americasRated && ownRegion !== 'Americas'
   // The sentence from the card and the job page, repeated at the point of payment.
-  const premiumWhy = premiumRateExplanation({
+  const premiumWhy = paidCardExplanation({
+    kind: accessKind,
     americasRated,
-    cardRegion,
+    cardRegion: cardRegion || ownRegion,
     feeUsd: accessKind === 'free' ? 0 : cardFeeUsd,
     ownRegion,
   })

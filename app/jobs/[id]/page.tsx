@@ -31,7 +31,7 @@ import {
   cardAccessKind,
   cardAccessLabel,
   isAmericasRated,
-  premiumRateExplanation,
+  paidCardExplanation,
 } from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
@@ -101,9 +101,10 @@ export default function JobDetailPage({
   // One label for every surface: the premium (Americas-rated) cards say "Access Americas Jobs", which
   // is what the money buys; a local card says "Open This Card".
   // The same sentence the board card shows, so the member reads it before they ever reach checkout.
-  const premiumWhy = premiumRateExplanation({
+  const premiumWhy = paidCardExplanation({
+    kind: accessKind,
     americasRated: isAmericasRated(job),
-    cardRegion,
+    cardRegion: cardRegion || String(ownRegion || 'Africa'),
     feeUsd: cardFeeUsd,
     ownRegion: String(ownRegion || 'Africa'),
   })

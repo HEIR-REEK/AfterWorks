@@ -20,7 +20,7 @@ import { AssessmentQuiz } from '@/components/assessment-quiz'
 import { TrainingModules, readTrainingProgress } from '@/components/training-modules'
 import { formatKesValue, formatUsd, jobHasTraining, trainingFeeKesFor, trainingFeeUsdFor } from '@/lib/afterworks-data'
 import { authedFetch, describeError } from '@/lib/client-api'
-import { cardAccessKind, isAmericasRated } from '@/lib/price-access'
+import { cardAccessKind, isAmericasRated, premiumRateExplanation } from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
 // Kept per-tab and short-lived: it is only a pointer to a pending Paystack charge that the server
@@ -64,6 +64,7 @@ function PaystackCheckoutSection({
   jobId,
   priceRegion,
   premiumAccess,
+  premiumWhy,
   feeUsd,
   userEmail,
   onVerifySuccess,
@@ -77,6 +78,8 @@ function PaystackCheckoutSection({
   priceRegion: string
   /** True when the card pays Americas rates outside the Americas — the checkout is Americas access. */
   premiumAccess?: boolean
+  /** Why this card pays an American rate while sitting on another board. */
+  premiumWhy?: string
   /** The tier's price; falls back to the region ceiling when the card states no fee. */
   feeUsd?: number
   userEmail: string
@@ -214,8 +217,8 @@ function PaystackCheckoutSection({
           <p className="mt-1 text-xs text-muted-foreground max-w-md leading-relaxed">
             {isRegionCharge
               ? `This card is priced for ${priceRegion}. Pay once to access ${priceRegion} job prices and its cards — including this one — pay ${priceRegion} rates. No VPN, and no changing where you connect from.`
-              : premiumAccess
-                ? `This card pays Americas rates. Pay once to access Americas jobs — no VPN, and no changing where you connect from — and this card opens at its American rate.`
+              : premiumWhy
+                ? `${premiumWhy} No VPN, and no changing where you connect from.`
                 : 'This card carries an access fee. Pay it once to open this card — its course and its paid task — wherever you connect from.'}{' '}
             The course and the task open as soon as the payment is confirmed.
           </p>
@@ -644,6 +647,13 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
   // An Americas-rated card is bought with Americas access, wherever it sits — so the checkout says so.
   const americasRated = isAmericasRated(job)
   const premiumAccess = americasRated && ownRegion !== 'Americas'
+  // The sentence from the card and the job page, repeated at the point of payment.
+  const premiumWhy = premiumRateExplanation({
+    americasRated,
+    cardRegion,
+    feeUsd: accessKind === 'free' ? 0 : cardFeeUsd,
+    ownRegion,
+  })
 
   return (
     <div className="mx-auto flex min-w-0 w-full max-w-3xl flex-col gap-6">
@@ -709,6 +719,7 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
                 jobId={job.id}
                 priceRegion={checkoutRegion}
                 premiumAccess={premiumAccess}
+                premiumWhy={premiumWhy}
                 feeUsd={cardFeeUsd}
                 userEmail={userEmail}
                 onVerifySuccess={verifyReference}

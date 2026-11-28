@@ -11,7 +11,7 @@ import { jobHasTraining,
 } from '@/lib/afterworks-data'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { cardAccessLabel, cardAccessKind, isAmericasRated } from '@/lib/price-access'
+import { cardAccessLabel, cardAccessKind, isAmericasRated, premiumRateExplanation } from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
 function closingLabel(closesAt: string): { text: string; urgent: boolean } {
@@ -44,6 +44,13 @@ export function JobCard({ job }: { job: Job }) {
   const americasRated = isAmericasRated(job)
   const accessFee = cardAccess === 'free' ? 0 : trainingFeeUsdFor(job.trainingFeeUsd)
   const label = cardAccessLabel({ kind: cardAccess, feeUsd: accessFee, cardRegion: String(job.region ?? ''), americasRated, open: cardOpen })
+  // An American-rate card listed in Africa says so, and says what an ordinary card here pays.
+  const premiumWhy = premiumRateExplanation({
+    americasRated,
+    cardRegion: String(job.region ?? ''),
+    feeUsd: accessFee,
+    ownRegion: String(ownRegion),
+  })
 
   const closing = closingLabel(job.closesAt)
   const isClosed = job.status !== 'open' || job.slotsRemaining <= 0
@@ -114,6 +121,12 @@ export function JobCard({ job }: { job: Job }) {
           </span>
         </div>
         
+        {premiumWhy && !cardOpen ? (
+          <p className="pointer-events-none text-xs leading-relaxed text-muted-foreground">
+            {premiumWhy}
+          </p>
+        ) : null}
+
         <div className="relative z-20">
           {hasApplied ? (
             <div className="flex items-center justify-center gap-2 rounded-md bg-muted/50 px-3 py-1.5 text-sm font-medium text-muted-foreground w-full border border-border">

@@ -2,10 +2,16 @@ import { NextRequest } from 'next/server'
 import { consumeBucket, audit, fail, json, maintenanceBlockForApi, requireUser, routeError } from '@/lib/guards'
 import { env, envInt, isHostAllowed, readJsonBody, sanitizeLine } from '@/lib/security-core'
 import { paystackSubunitsFor, trainingFeeKesFor, trainingFeeUsdFor } from '@/lib/afterworks-data'
-import { priceAccessFeeUsd, PRICE_ACCESS_PURPOSE } from '@/lib/price-access'
+import {
+  CARD_ACCESS_PURPOSE,
+  PRICE_ACCESS_PURPOSE,
+  cardAccessFeeUsd,
+  cardAccessKind,
+  priceAccessFeeUsd,
+} from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 import { randomId } from '@/lib/session-token'
-import { loadJobCard, requestRegion, requestUnlockedRegions } from '@/lib/job-region-gate'
+import { loadJobCard, requestEntitlements, requestRegion, requestUnlockedRegions } from '@/lib/job-region-gate'
 
 export const dynamic = 'force-dynamic'
 
@@ -101,33 +107,60 @@ export async function POST(req: NextRequest) {
 
   const parsed = await readJsonBody<Record<string, unknown>>(req, 8_000)
   if (!parsed.ok) return fail(400, parsed.error, { code: 'bad_request' })
-  // Two shapes are accepted. `priceRegion` is the new one — the region whose prices are being
-  // unlocked. `jobId` is kept for older clients and resolves to that card's own region, so a checkout
-  // opened from a card page still buys the right tier.
+  // Three shapes are accepted, and they buy two genuinely different things:
+  //  • `jobId` (or `cardId`) alone  → open **that card**, paying the fee it states. This is the old
+  //    training-fee card, reused: a Kenyan member paying $4 to open an African card.
+  //  • `priceRegion`               → buy a whole region's prices, for cards priced elsewhere.
+  //  • `priceRegion` + `jobId`     → the region of that card, as the card page used to send.
   const requestedRegion = sanitizeLine(parsed.data.priceRegion, 20)
   const jobId = sanitizeLine(parsed.data.jobId, 80)
-  // The card the member was reading, when the checkout was opened from one. It does not bind the
-  // charge (the region does), but it is where the payer is sent back to, so they land on the card
-  // they paid for instead of a page that says nothing about it.
   const cardId = sanitizeLine(parsed.data.cardId, 80)
-  if (!requestedRegion && !jobId) return fail(400, 'Say which region’s job prices you want to unlock.', { code: 'missing_price_region' })
+  const targetCardId = cardId || jobId
+  if (!requestedRegion && !targetCardId) {
+    return fail(400, 'Say which card you want to open, or which region’s prices you want to unlock.', { code: 'missing_target' })
+  }
 
   try {
     const KNOWN: PayRegion[] = ['Africa', 'Americas', 'Europe', 'Asia']
-    const job = jobId ? await loadJobCard(jobId) : null
-    if (jobId) {
-      if (!/^[A-Za-z0-9_-]{3,80}$/.test(jobId)) return fail(400, 'Unknown job reference.', { code: 'bad_job_id' })
-      if (!job) return fail(404, 'That job card is not on the board any more.', { code: 'job_not_found' })
+    if (targetCardId && !/^[A-Za-z0-9_-]{3,80}$/.test(targetCardId)) return fail(400, 'Unknown job reference.', { code: 'bad_job_id' })
+    const job = targetCardId ? await loadJobCard(targetCardId) : null
+    if (targetCardId && !job) return fail(404, 'That job card is not on the board any more.', { code: 'job_not_found' })
+
+    const ownRegion = (await requestRegion(req)) ?? 'Africa'
+    const cardRegion = String(job?.region ?? '')
+
+    // ── Per-card access: the reused training fee ──────────────────────────────
+    // A card that states a fee and sits on the member's own board (or is global) is bought on its
+    // own. It is NOT sold as a region tier — that is what produced "unlock Africa prices" for a
+    // member already on Africa, and a checkout that then refused to take the money.
+    const perCard = job && !requestedRegion ? cardAccessKind({ card: job, ownRegion }) : null
+    if (job && !requestedRegion && perCard !== 'card') {
+      // No fee on this card at all: there is nothing to sell.
+      return fail(409, 'This job card does not charge to open — no payment is needed.', { code: 'card_is_free' })
+    }
+    if (job && perCard === 'card') {
+      if (targetCardId && (await requestEntitlements(req, uid)).paidCards.includes(targetCardId)) {
+        return fail(409, 'You have already paid to open this card.', { code: 'card_already_paid' })
+      }
+      const feeUsd = cardAccessFeeUsd({ trainingFeeUsd: Number(job.trainingFeeUsd ?? 0) || 0 }, ownRegion === cardRegion || cardRegion === '' ? ownRegion : (cardRegion as PayRegion))
+      if (!(feeUsd > 0)) return fail(409, 'This job card does not charge to open — no payment is needed.', { code: 'card_is_free' })
+      return await startCharge({
+        req, uid, email, secretKey,
+        feeUsd,
+        purpose: CARD_ACCESS_PURPOSE,
+        jobId: targetCardId ?? '',
+        priceRegion: '',
+        returnPath: `/training/${encodeURIComponent(targetCardId ?? '')}`,
+        metadata: { uid, jobId: targetCardId, purpose: CARD_ACCESS_PURPOSE },
+      })
     }
 
-    // The region being *bought* is not a locked board — it is the thing on sale. So this route does
-    // not gate on it. What it does refuse is selling a tier the member is already standing in: their
-    // own board is included, free, and charging for it would take money for nothing.
-    const target = (requestedRegion || String(job?.region ?? '')) as PayRegion
+    // ── Region access: buy a whole board's prices ─────────────────────────────
+    const target = (requestedRegion || cardRegion) as PayRegion
     if (!KNOWN.includes(target)) return fail(400, 'That is not a price region.', { code: 'bad_price_region' })
-    const ownRegion = await requestRegion(req)
     if (ownRegion === target) {
-      return fail(409, 'That region’s board is already open to you — there is nothing to pay for.', { code: 'price_already_open' })
+      // Own board. A priced card there is bought per card (above); an unpriced one costs nothing.
+      return fail(409, 'That card is on your own board — no region payment is needed.', { code: 'price_already_open' })
     }
     const unlocked = await requestUnlockedRegions(req, uid)
     if (unlocked.includes(target)) {
@@ -139,85 +172,114 @@ export async function POST(req: NextRequest) {
     const statedFee = job ? Number(job.trainingFeeUsd ?? 0) || 0 : 0
     const feeUsd = priceAccessFeeUsd({ trainingFeeUsd: statedFee }, target)
     const amountKes = trainingFeeKesFor(feeUsd)
-    const subunits = paystackSubunitsFor(feeUsd)
-
-    const reference = `aw_px_${randomId(10)}`
-    const { origin: callbackOrigin, popupMode } = browserReachableOrigin(req)
-    const returnPath = /^[A-Za-z0-9_-]{3,80}$/.test(cardId)
-      ? `/training/${encodeURIComponent(cardId)}?region=${encodeURIComponent(target)}`
-      : `/prices?region=${encodeURIComponent(target)}`
-    const callbackUrl = popupMode ? '' : `${callbackOrigin}${returnPath}`
-
-    const upstream = await fetch('https://api.paystack.co/transaction/initialize', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${secretKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        email,
-        amount: subunits,
-        currency: 'KES',
-        reference,
-        ...(callbackUrl ? { callback_url: callbackUrl } : {}),
-        metadata: {
-          uid,
-          jobId: jobId || cardId,
-          priceRegion: target,
-          purpose: PRICE_ACCESS_PURPOSE,
-          expectedAmountKes: amountKes,
-          returnPath,
-        },
-      }),
-      cache: 'no-store',
-    })
-
-    const data = (await upstream.json().catch(() => null)) as
-      | { status?: boolean; message?: string; data?: { authorization_url?: string; access_code?: string; reference?: string } }
-      | null
-
-    if (!upstream.ok || !data?.status || !data.data?.authorization_url) {
-      await audit({ action: 'PAYMENT_INIT_FAILED', actorEmail: email, details: { jobId, status: upstream.status, message: data?.message?.slice(0, 160) }, req })
-      return fail(502, 'The payment provider refused to open a checkout session. Please try again.', { code: 'paystack_init_failed' })
-    }
-
-    const { recordPaymentTransactionAdmin } = await import('@/lib/firestore-admin')
-    await recordPaymentTransactionAdmin({
-      reference: data.data.reference || reference,
-      email,
-      userId: uid,
-      amountKes,
-      amountUsd: trainingFeeUsdFor(feeUsd),
-      currency: 'KES',
-      status: 'pending',
-      jobId,
-      metadata: {
-        accessCode: data.data.access_code ?? '',
-        expectedSubunits: subunits,
-        purpose: PRICE_ACCESS_PURPOSE,
-        // The region is written on the server's row, so verification never has to trust a later
-        // request to say which tier was paid for.
-        priceRegion: target,
-        returnPath,
-      },
-    }).catch((err) => console.warn('[paystack/initialize] pending row not written:', err))
-
-    await audit({ action: 'PAYMENT_INIT', actorEmail: email, details: { jobId, reference: data.data.reference || reference, amountKes }, req })
-
-    return json({
-      ok: true,
-      authorizationUrl: data.data.authorization_url,
-      accessCode: data.data.access_code ?? '',
-      reference: data.data.reference || reference,
-      amountKes,
-      currency: 'KES',
-      expiresInSec: 600,
-      // true = no browser-reachable callback origin exists, so the checkout must NOT navigate the
-      // tab away; the client opens Paystack in a new window and confirms the charge itself.
-      popupMode,
+    return await startCharge({
+      req, uid, email, secretKey,
+      feeUsd,
+      purpose: PRICE_ACCESS_PURPOSE,
+      jobId: jobId || cardId,
+      priceRegion: target,
+      // Return to the card the member was reading when they opened this from one; otherwise the
+      // page that sells the tiers.
+      returnPath: /^[A-Za-z0-9_-]{3,80}$/.test(targetCardId)
+        ? `/training/${encodeURIComponent(targetCardId)}`
+        : `/prices?region=${encodeURIComponent(target)}`,
+      metadata: { uid, jobId: jobId || cardId, priceRegion: target, purpose: PRICE_ACCESS_PURPOSE },
     })
   } catch (err) {
     return routeError('paystack/initialize', err)
   }
+}
+
+/**
+ * Open a Paystack charge for a server-priced amount, and write the pending row that verification
+ * later reads its authority from.
+ *
+ * Both kinds of access go through here — a single card (the reused training fee) and a whole
+ * region's prices — because the parts that must not drift are the same in both cases: the amount is
+ * computed by the caller from a card or a tier and never taken from the request, the reference is
+ * minted here so it can be reconciled, and the region/`purpose` written on the row is what
+ * verification trusts. `priceRegion` is empty for a card charge, and that is what tells the verify
+ * route to grant a *card* rather than a board.
+ */
+async function startCharge(input: {
+  req: NextRequest
+  uid: string
+  email: string
+  secretKey: string
+  feeUsd: number
+  purpose: string
+  jobId: string
+  priceRegion: string
+  returnPath: string
+  metadata: Record<string, unknown>
+}) {
+  const { req, uid, email, secretKey, feeUsd, purpose, jobId, priceRegion, returnPath, metadata } = input
+  const amountKes = trainingFeeKesFor(feeUsd)
+  const subunits = paystackSubunitsFor(feeUsd)
+  const reference = priceRegion ? `aw_px_${randomId(10)}` : `aw_ca_${randomId(10)}`
+  const { origin: callbackOrigin, popupMode } = browserReachableOrigin(req)
+  const callbackUrl = popupMode ? '' : `${callbackOrigin}${returnPath}`
+
+  const upstream = await fetch('https://api.paystack.co/transaction/initialize', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      email,
+      amount: subunits,
+      currency: 'KES',
+      reference,
+      ...(callbackUrl ? { callback_url: callbackUrl } : {}),
+      metadata: { ...metadata, expectedAmountKes: amountKes, returnPath },
+    }),
+    cache: 'no-store',
+  })
+
+  const data = (await upstream.json().catch(() => null)) as
+    | { status?: boolean; message?: string; data?: { authorization_url?: string; access_code?: string; reference?: string } }
+    | null
+
+  if (!upstream.ok || !data?.status || !data.data?.authorization_url) {
+    await audit({ action: 'PAYMENT_INIT_FAILED', actorEmail: email, details: { jobId, status: upstream.status, message: data?.message?.slice(0, 160) }, req })
+    return fail(502, 'The payment provider refused to open a checkout session. Please try again.', { code: 'paystack_init_failed' })
+  }
+
+  const { recordPaymentTransactionAdmin } = await import('@/lib/firestore-admin')
+  await recordPaymentTransactionAdmin({
+    reference: data.data.reference || reference,
+    email,
+    userId: uid,
+    amountKes,
+    amountUsd: trainingFeeUsdFor(feeUsd),
+    currency: 'KES',
+    status: 'pending',
+    jobId,
+    metadata: {
+      accessCode: data.data.access_code ?? '',
+      expectedSubunits: subunits,
+      purpose,
+      // Written on the server's own row, so verification never has to trust a later request to say
+      // what was paid for. Empty region = a single card.
+      priceRegion,
+      returnPath,
+    },
+  }).catch((err) => console.warn('[paystack/initialize] pending row not written:', err))
+
+  await audit({ action: 'PAYMENT_INIT', actorEmail: email, details: { jobId, reference: data.data.reference || reference, amountKes }, req })
+
+  return json({
+    ok: true,
+    authorizationUrl: data.data.authorization_url,
+    accessCode: data.data.access_code ?? '',
+    reference: data.data.reference || reference,
+    amountKes,
+    currency: 'KES',
+    expiresInSec: 600,
+    // true = no browser-reachable callback origin exists, so the checkout must NOT navigate the
+    // tab away; the client opens Paystack in a new window and confirms the charge itself.
+    popupMode,
+  })
 }

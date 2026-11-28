@@ -204,7 +204,7 @@ test('the admin can create a card and set both the pay and the training fee', ()
   assert.match(editor, /New job/, 'a card can be created')
   assert.match(editor, /label="Pay per job \(USD\)"/, 'and the job pay is editable')
   // The money field is still there, but it now prices the region's tier rather than the card's lesson.
-  assert.match(editor, /label="Region price access \(USD\)"/, 'and the region price-access fee')
+  assert.match(editor, /label="Card access fee \(USD\)"/, 'and the card access fee')
   assert.doesNotMatch(editor, /label="Training fee \(USD\)"/, 'the per-card training fee is retired')
   assert.match(editor, /label="Estimated minutes"/)
   assert.match(editor, /label="Capacity"/)

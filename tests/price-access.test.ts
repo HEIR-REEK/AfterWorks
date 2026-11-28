@@ -194,10 +194,81 @@ test('every route that can start or finish a card’s work enforces the fee', ()
 
 test('the card page gates on the fee and admits it in words', () => {
   const page = readFileSync('app/jobs/[id]/page.tsx', 'utf8')
-  assert.match(page, /needsUnlock/, 'a foreign-priced card is identified')
-  assert.match(page, /Pay \$\{trainingFee\} to Unlock \$\{cardRegion\} Prices/, 'and the button says what the money buys')
+  assert.match(page, /cardAccessKind\(/, 'one rule decides what the money buys')
+  assert.match(page, /Pay \$\{trainingFee\} to Open This Card/, 'an own-board card button says "open this card"')
+  assert.match(page, /Pay \$\{trainingFee\} to Access \$\{cardRegion\} Prices/, 'and a foreign card button says "access that region"')
   const training = readFileSync('app/training/[id]/page.tsx', 'utf8')
-  assert.match(training, /const isPaid = !needsUnlock && !needsTrainingPayment/, 'the training page keeps the pay gate')
+  assert.match(training, /const isPaid = !needsPayment/, 'the training page keeps the pay gate')
+  assert.match(training, /const needsCardPayment = accessKind === 'card' && !isJobPaid\(job\.id\)/, 'a card fee gates its own card')
   assert.match(training, /\{!isPaid && \(/, 'and renders the checkout when it is unpaid')
-  assert.match(training, /Unlock \{priceRegion\} Job Prices/, 'the checkout is labelled as a price unlock')
+  assert.match(training, /isRegionCharge \? `Access \$\{priceRegion\} Job Prices` : 'Open This Job Card'/, 'the checkout is labelled for what it sells')
+})
+
+// ─── The reused training-fee card: pay to open *this* card ───────────────────
+
+test('a $4 card on the Africa board is a per-card charge, not a region purchase', async () => {
+  const { cardAccessKind, cardAccessFeeUsd, cardAccessBlurb } = await import('@/lib/price-access')
+  // The real card: a Kenyan member, an African card that used to carry a training fee.
+  const card = { id: 'job-africa-invoice-entry', region: 'Africa', trainingFeeUsd: 4, trainingRequired: true }
+
+  assert.equal(cardAccessKind({ card, ownRegion: 'Africa' }), 'card', 'pay this card, open this card')
+  assert.equal(cardAccessFeeUsd(card, 'Africa'), 4, 'and it costs exactly the $4 it already shows')
+  assert.match(cardAccessBlurb({ kind: 'card', cardRegion: 'Africa', feeUsd: 4 }), /Pay \$4\.00 to open this card\./)
+
+  // The whole point of the distinction: this must never be described as unlocking Africa, a board the
+  // member is already standing on. That was the bug — the checkout then refused to take the money.
+  assert.doesNotMatch(cardAccessBlurb({ kind: 'card', cardRegion: 'Africa', feeUsd: 4 }), /Africa job prices/)
+})
+
+test('the same card priced for another region is a region purchase', async () => {
+  const { cardAccessKind, cardAccessBlurb } = await import('@/lib/price-access')
+  const foreign = { region: 'Americas', trainingFeeUsd: 12, trainingRequired: true }
+  assert.equal(cardAccessKind({ card: foreign, ownRegion: 'Africa' }), 'region')
+  assert.match(
+    cardAccessBlurb({ kind: 'region', cardRegion: 'Americas', feeUsd: 12 }),
+    /Pay \$12\.00 to access Americas job prices — every card on that board, no VPN\./,
+  )
+})
+
+test('a card with no fee needs no access at all, in any direction', async () => {
+  const { cardAccessKind } = await import('@/lib/price-access')
+  assert.equal(cardAccessKind({ card: { region: 'Africa', trainingFeeUsd: 0 }, ownRegion: 'Africa' }), 'free')
+  assert.equal(cardAccessKind({ card: { region: 'Americas', trainingFeeUsd: 0 }, ownRegion: 'Africa' }), 'free')
+  assert.equal(cardAccessKind({ card: null, ownRegion: 'Africa' }), 'free')
+})
+
+test('the Africa board’s six ex-training cards each cost their own $4', async () => {
+  const { cardAccessKind, cardAccessFeeUsd } = await import('@/lib/price-access')
+  const { seedRegionalJobs } = await import('@/lib/regional-jobs')
+  const priced = (seedRegionalJobs() as { region?: string; trainingFeeUsd?: number; payAmountUsd?: number }[]).filter(
+    (card) => card.region === 'Africa' && Number(card.trainingFeeUsd ?? 0) > 0,
+  )
+  assert.equal(priced.length, 6, 'the six cards that used to require a training fee')
+  for (const card of priced) {
+    assert.equal(cardAccessKind({ card: { ...card, trainingRequired: true }, ownRegion: 'Africa' }), 'card')
+    assert.equal(cardAccessFeeUsd(card, 'Africa'), 4, 'the $4 already on the card, unchanged')
+  }
+})
+
+test('the checkout accepts a per-card charge on the member’s own board', () => {
+  // The regression this pins: `initialize` refused *any* charge for an own-board card with
+  // `price_already_open`, so the $4 could never be taken and the card never opened.
+  const init = readFileSync('app/api/paystack/initialize/route.ts', 'utf8')
+  assert.match(init, /cardAccessKind\(\{ card: job, ownRegion \}\)/, 'the same rule the page uses')
+  assert.match(init, /perCard === 'card'/, 'the per-card branch exists')
+  assert.match(init, /CARD_ACCESS_PURPOSE/, 'and it is charged as card access, not region access')
+  assert.match(init, /card_already_paid/, 'a second payment for the same card is refused')
+  // The own-board refusal must now only apply to the *region* branch.
+  const regionBranch = init.slice(init.indexOf("// ── Region access"))
+  assert.match(regionBranch, /price_already_open/, 'still no region charge for a board you are on')
+  assert.doesNotMatch(init.slice(0, init.indexOf("// ── Region access")), /price_already_open/)
+})
+
+test('a per-card charge grants the card, not a region', () => {
+  const verify = readFileSync('app/api/paystack/verify/[reference]/route.ts', 'utf8')
+  assert.match(verify, /aw_\(tr\|ca\|px\)_/, 'the card-access reference is recognised')
+  assert.match(verify, /isCardAccess/)
+  assert.match(verify, /recordPaidTrainingAdmin\(uid, jobId\)/, 'a card charge writes the card, exactly as before')
+  const webhook = readFileSync('app/api/paystack/webhook/route.ts', 'utf8')
+  assert.match(webhook, /isCardAccess/, 'the webhook grants the same thing, so a lost redirect still opens the card')
 })

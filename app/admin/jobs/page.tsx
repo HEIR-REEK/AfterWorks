@@ -806,8 +806,9 @@ export default function AdminJobsPage() {
                 </header>
 
                 {/* The board is two kinds of card, and this is the choice between them. A training
-                    card has modules; an assessment-only card does not. Neither charges the worker —
-                    what a card's fee prices is the *region's* price tier, sold once per member. */}
+                    card has modules; an assessment-only card does not. The fee below is an *access*
+                    fee: on this board it opens this card; on a card priced for another region it
+                    opens that region's prices. */}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
@@ -822,7 +823,7 @@ export default function AdminJobsPage() {
                       Training + assessment
                     </span>
                     <span className="text-[11px] leading-snug text-muted-foreground">
-                      Workers work through the modules, then the paid task. No charge on the card.
+                      Workers pay the card's access fee, work through the modules, then the paid task.
                     </span>
                   </button>
                   <button
@@ -861,8 +862,8 @@ export default function AdminJobsPage() {
 
                 {editingHasTraining && (
                   <Field
-                    label="Region price access (USD)"
-                    hint={`What unlocking this card's region prices costs a member from elsewhere — charged once per region, never per card. ≈ KES ${trainingFeeKesFor(editing.trainingFeeUsd).toLocaleString()} at the current rate, capped by the region ceiling.`}
+                    label="Card access fee (USD)"
+                    hint={`What a member pays to open this card (or, on a card priced for another region, to access that region's prices). Charged once. ≈ KES ${trainingFeeKesFor(editing.trainingFeeUsd).toLocaleString()} at the current rate, capped by the region ceiling.`}
                   >
                     <input
                       type="number"

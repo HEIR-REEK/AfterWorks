@@ -25,7 +25,14 @@
  * apart is what stops one from quietly overwriting the other.
  */
 
-import { PAY_REGIONS, boardPayForRegion, countriesInRegion, trainingFeeForRegion, type PayRegion } from '@/lib/pay-regions'
+import {
+  PAY_REGIONS,
+  boardPayForRegion,
+  countriesInRegion,
+  trainingFeeForRegion,
+  type PayRegion,
+  type RegionalPay,
+} from '@/lib/pay-regions'
 
 /**
  * The region names are type-only here; the union itself lives in `lib/afterworks-data.ts` next to
@@ -66,6 +73,47 @@ export const JOB_REGION_BLURBS: Record<JobRegion, string> = {
  * visible everywhere. That backward compatibility is the reason this feature can ship without
  * rewriting the live catalogue.
  */
+/**
+ * Price a catalogue for one member's region, without hiding or locking anything.
+ *
+ * `buildRegionalCatalogue()` is the server's answer and includes the visibility filter. The board's
+ * sample fallback needs the *pricing* half of that rule and nothing else: when there is no live
+ * catalogue, the cards are still the shipped seeds, and they must be priced through the same
+ * function or the two paths disagree. That is not theoretical — it is what put uncapped American
+ * cards on the African board whenever the live read failed.
+ */
+export function sampleCatalogueForRegion<T extends { region?: unknown; payAmountUsd?: unknown }>(
+  cards: T[],
+  region: string | null | undefined,
+): T[] {
+  const match = PAY_REGIONS.find((known) => known.toLowerCase() === String(region ?? '').trim().toLowerCase())
+  if (!match) return cards
+  return cards.map((card) => cardForRegion(card, match))
+}
+
+/**
+ * A card as one region's board shows it: the pay and the fee the checkout will actually use.
+ *
+ * Both figures go through the region rule. The board and the payout must never disagree, and neither
+ * may a card state a fee the checkout then refuses to charge.
+ */
+export function cardForRegion<T extends { region?: unknown; payAmountUsd?: unknown }>(card: T, region: PayRegion): T {
+  const source = card as { payByRegion?: RegionalPay | null; trainingFeeUsd?: number | null; payAmountUsd?: unknown }
+  const feeRaw = Number(source.trainingFeeUsd ?? 0) || 0
+  // The fee rule reads the *board's* rate, not the card's raw scalar: a legacy $55 card is shown (and
+  // paid) at the African ceiling, so its fee must be capped like an African card's — it is the raw
+  // scalar that made it look American-rated and let a $15 fee through.
+  const payAmountUsd = boardPayForRegion(
+    { payAmountUsd: Number(source.payAmountUsd ?? 0) || 0, payByRegion: source.payByRegion },
+    region,
+  )
+  return {
+    ...card,
+    payAmountUsd,
+    ...(feeRaw > 0 ? { trainingFeeUsd: trainingFeeForRegion({ trainingFeeUsd: feeRaw, payAmountUsd }, region) } : {}),
+  }
+}
+
 export function jobAudienceOf(raw: unknown): JobAudience {
   const value = String(raw ?? '').trim()
   if (!value) return { kind: 'global' }
@@ -180,20 +228,7 @@ export function buildRegionalCatalogue<T extends { region?: unknown; payAmountUs
   // priced through the same function here. Without this the board showed one number and credited
   // another, and the Africa board displayed $70 cards for work that would have been credited at $14.
   const priced = resolved.region
-    ? cards.map((card) => {
-        const source = card as { payByRegion?: never; trainingFeeUsd?: number | null; payAmountUsd?: unknown }
-        const feeRaw = Number(source.trainingFeeUsd ?? 0) || 0
-        return {
-          ...card,
-          payAmountUsd: boardPayForRegion(
-            { payAmountUsd: Number(card.payAmountUsd ?? 0) || 0, payByRegion: source.payByRegion },
-            resolved.region as PayRegion,
-          ),
-          // A fee is money the member pays, so the board must show the capped figure the checkout
-          // will charge — not the raw value written for another region's economy.
-          ...(feeRaw > 0 ? { trainingFeeUsd: trainingFeeForRegion({ trainingFeeUsd: feeRaw }, resolved.region as PayRegion) } : {}),
-        }
-      })
+    ? cards.map((card) => cardForRegion(card, resolved.region as PayRegion))
     : cards
   const { visible, locked } = partitionCatalogue(priced, resolved.region)
 

@@ -11,7 +11,7 @@ import { jobHasTraining,
 } from '@/lib/afterworks-data'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { cardAccessLabel, cardAccessKind, isAmericasRated, premiumRateExplanation } from '@/lib/price-access'
+import { cardAccessLabel, cardAccessKind, isAmericasRated, paidCardExplanation } from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
 function closingLabel(closesAt: string): { text: string; urgent: boolean } {
@@ -45,9 +45,11 @@ export function JobCard({ job }: { job: Job }) {
   const accessFee = cardAccess === 'free' ? 0 : trainingFeeUsdFor(job.trainingFeeUsd)
   const label = cardAccessLabel({ kind: cardAccess, feeUsd: accessFee, cardRegion: String(job.region ?? ''), americasRated, open: cardOpen })
   // An American-rate card listed in Africa says so, and says what an ordinary card here pays.
-  const premiumWhy = premiumRateExplanation({
+  // Every paid card explains itself — American-rate, own-board fee, or another region's prices.
+  const premiumWhy = paidCardExplanation({
+    kind: cardAccess,
     americasRated,
-    cardRegion: String(job.region ?? ''),
+    cardRegion: String(job.region ?? ownRegion),
     feeUsd: accessFee,
     ownRegion: String(ownRegion),
   })

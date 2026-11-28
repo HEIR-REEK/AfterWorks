@@ -391,7 +391,7 @@ test('the board card, the job page and the checkout all show the explanation', (
   const page = readFileSync('app/jobs/[id]/page.tsx', 'utf8')
   const training = readFileSync('app/training/[id]/page.tsx', 'utf8')
   for (const [name, source] of [['board card', card], ['job page', page], ['checkout', training]] as const) {
-    assert.match(source, /premiumRateExplanation/, `${name}: uses the shared explanation`)
+    assert.match(source, /paidCardExplanation/, `${name}: uses the shared explanation`)
     assert.match(source, /premiumWhy/, `${name}: and renders it`)
   }
 })
@@ -409,4 +409,104 @@ test('paying the American access price on an African card still opens that card 
   assert.match(init, /card_already_paid/, 'and a card cannot be bought twice')
   // With no region bought, the region branch can never run for one of these cards.
   assert.match(init, /if \(job && !requestedRegion && perCard !== 'card'\)/)
+})
+
+// ─── The board a member actually sees ───────────────────────────────────────
+
+test('the Africa board shows no foreign-region card and no unexplained price', async () => {
+  const { buildRegionalCatalogue, arrangeBoard } = await import('@/lib/job-regions').then(async (m) => ({
+    buildRegionalCatalogue: m.buildRegionalCatalogue,
+    arrangeBoard: (await import('@/lib/job-cards')).arrangeBoard,
+  }))
+  const { seedJobs } = await import('@/lib/afterworks-data')
+  const { seedRegionalJobs } = await import('@/lib/regional-jobs')
+  const { listingCards } = await import('@/lib/job-cards')
+  const { cardAccessKind, cardAccessFeeUsd, isAmericasRated, paidCardExplanation } = await import('@/lib/price-access')
+
+  const catalogue = [...seedJobs(), ...seedRegionalJobs(), ...listingCards()]
+  const board = buildRegionalCatalogue(catalogue, { region: 'Africa', source: 'header' })
+  const cards = arrangeBoard('Africa', board.jobs) as {
+    id?: string
+    region?: string
+    payAmountUsd: number
+    trainingFeeUsd?: number
+  }[]
+
+  // 1. Nothing from another region is on the board.
+  assert.deepEqual(
+    cards.filter((card) => card.region && card.region !== 'Africa').map((card) => card.id),
+    [],
+    'another region’s card must not appear on the Africa board',
+  )
+
+  // 2. Every card above the African band is an American-rate card, and only those.
+  const above = cards.filter((card) => card.payAmountUsd > 14)
+  for (const card of above) {
+    assert.ok(isAmericasRated(card), `${card.id} pays $${card.payAmountUsd} without being American-rate`)
+  }
+  assert.equal(above.length, 6, 'the six American-rate cards, and nothing else, sit above the band')
+
+  // 3. Every paid card explains its price — the complaint was a bare "pay to unlock".
+  for (const card of cards) {
+    const kind = cardAccessKind({ card, ownRegion: 'Africa' })
+    if (kind === 'free') continue
+    const why = paidCardExplanation({
+      kind,
+      feeUsd: cardAccessFeeUsd(card, 'Africa'),
+      cardRegion: card.region || 'Africa',
+      ownRegion: 'Africa',
+      americasRated: isAmericasRated(card),
+    })
+    assert.ok(why.length > 40, `${card.id}: a paid card must say why it costs money`)
+  }
+})
+
+test('the board and the payout agree on every card', async () => {
+  const { buildRegionalCatalogue } = await import('@/lib/job-regions')
+  const { taskRateUsd } = await import('@/lib/task-pay')
+  const { seedJobs } = await import('@/lib/afterworks-data')
+  const { seedRegionalJobs } = await import('@/lib/regional-jobs')
+  const { listingCards } = await import('@/lib/job-cards')
+
+  const catalogue = [...seedJobs(), ...seedRegionalJobs(), ...listingCards()]
+  for (const region of ['Africa', 'Asia', 'Europe', 'Americas'] as const) {
+    const board = buildRegionalCatalogue(catalogue, { region, source: 'header' })
+    for (const card of board.jobs as { id?: string; payAmountUsd: number; payByRegion?: unknown; region?: string }[]) {
+      const shows = card.payAmountUsd
+      const pays = taskRateUsd(card as never, region)
+      assert.equal(shows, pays, `${region}/${card.id}: shows $${shows} but would pay $${pays}`)
+    }
+  }
+})
+
+test('the sample catalogue is priced by the same rule as the server board', async () => {
+  // The bug: with no live catalogue the board rendered the seeds raw, so the Africa board showed
+  // American pay on cards the server would have paid the African ceiling for.
+  const { buildRegionalCatalogue, sampleCatalogueForRegion } = await import('@/lib/job-regions')
+  const { seedJobs } = await import('@/lib/afterworks-data')
+  const { seedRegionalJobs } = await import('@/lib/regional-jobs')
+  const { listingCards } = await import('@/lib/job-cards')
+
+  const catalogue = [...seedJobs(), ...seedRegionalJobs(), ...listingCards()]
+  const priced = (cards: { id?: string; payAmountUsd: number; trainingFeeUsd?: number }[]) =>
+    new Map(cards.map((card) => [card.id, `${card.payAmountUsd}/${card.trainingFeeUsd ?? 0}`]))
+
+  for (const region of ['Africa', 'Asia', 'Europe', 'Americas'] as const) {
+    const server = priced(buildRegionalCatalogue(catalogue, { region, source: 'header' }).jobs as never)
+    const sample = priced(sampleCatalogueForRegion(catalogue, region) as never)
+    for (const [id, figure] of server) {
+      assert.equal(sample.get(id), figure, `${region}/${id}: the sample board disagrees with the server`)
+    }
+  }
+})
+
+test('an American-rate card pays its American rate and its fee is not capped by the local ceiling', async () => {
+  const { payForRegion, trainingFeeForRegion, AMERICAS_RATE_FLOOR_USD } = await import('@/lib/pay-regions')
+  const premium = { payAmountUsd: 64, payByRegion: { Africa: 64, Asia: 64, Europe: 64, Americas: 64 } }
+  assert.equal(payForRegion(premium, 'Africa'), 64, 'the American rate survives the African board')
+  assert.equal(trainingFeeForRegion({ trainingFeeUsd: 12, payAmountUsd: 64 }, 'Africa'), 12, 'the $12 is not cut to $12-or-ceiling')
+  // An ordinary card is untouched: capped by its board, fee inside its band.
+  assert.equal(payForRegion({ payAmountUsd: 55 }, 'Africa'), 14)
+  assert.equal(trainingFeeForRegion({ trainingFeeUsd: 15, payAmountUsd: 14 }, 'Africa'), 14)
+  assert.equal(AMERICAS_RATE_FLOOR_USD, 46)
 })

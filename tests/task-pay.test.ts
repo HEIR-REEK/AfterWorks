@@ -61,10 +61,15 @@ test('every region’s board is priced within its own ceiling, card by card', ()
     for (const card of board(region)) {
       const rate = taskRateUsd(card, region)
       assert.ok(rate > 0, `${region}: every card must pay something`)
-      assert.ok(
-        rate <= REGION_PAY_CEILING[region],
-        `${region}: ${card.payAmountUsd} became a $${rate} rate, above the $${REGION_PAY_CEILING[region]} ceiling`,
-      )
+      // A card that states its rate for every region (the American-rate cards living outside the
+      // Americas) is the stated exception: it pays what it says, by the platform's decision. Any
+      // other card must sit inside its board's ceiling.
+      if (!(card as { payByRegion?: unknown }).payByRegion) {
+        assert.ok(
+          rate <= REGION_PAY_CEILING[region],
+          `${region}: ${card.payAmountUsd} became a $${rate} rate, above the $${REGION_PAY_CEILING[region]} ceiling`,
+        )
+      }
     }
   }
 })

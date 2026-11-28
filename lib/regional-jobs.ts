@@ -26,6 +26,7 @@
 import type { AssessmentQuestion, Job, TrainingSection } from '@/lib/afterworks-data'
 import type { JobRegion } from '@/lib/job-regions'
 import { regionalJobId } from '@/lib/job-regions'
+import type { RegionalPay } from '@/lib/pay-regions'
 
 const REGION_FEE: Record<JobRegion, number> = {
   Africa: 4,
@@ -169,6 +170,18 @@ const PREMIUM_AMERICAS_RATE: Record<JobRegion, RegionPay> = {
  */
 export const PREMIUM_ACCESS_FEE_USD = 12
 
+/**
+ * The same American rate in every region, stated as an explicit table.
+ *
+ * A premium card must NOT be a legacy scalar: the region rule caps a scalar at the board's ceiling, so
+ * a $64 card sitting in Africa would have been shown — and paid — at $14, for a $12 payment. Stating
+ * the rate for each region is the mechanism that already exists for "this card is worth this much
+ * everywhere", so the card pays what it says on every board while an ordinary card keeps its band.
+ */
+function premiumPay(rate: number): RegionalPay {
+  return { Africa: rate, Asia: rate, Europe: rate, Americas: rate }
+}
+
 /** Build one region's six cards. Kept as a function so ids and region fields cannot drift. */
 type RegionPay = {
   data: number
@@ -201,6 +214,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Flag duplicate invoices instead of deleting them',
       ],
       payAmountUsd: premium.data,
+      payByRegion: premiumPay(premium.data),
       estimatedMinutes: 180,
       capacity: 40,
       slotsRemaining: 33,
@@ -231,6 +245,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Escalate anything that looks like a counterfeit or a safety issue',
       ],
       payAmountUsd: premium.review,
+      payByRegion: premiumPay(premium.review),
       estimatedMinutes: 210,
       capacity: 30,
       slotsRemaining: 26,
@@ -261,6 +276,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Mark anything you could not confirm as unavailable rather than估 guessing',
       ],
       payAmountUsd: premium.research,
+      payByRegion: premiumPay(premium.research),
       estimatedMinutes: 240,
       capacity: 25,
       slotsRemaining: 20,
@@ -290,6 +306,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Mark unintelligible passages as [inaudible] rather than reconstructing them',
       ],
       payAmountUsd: premium.transcription,
+      payByRegion: premiumPay(premium.transcription),
       estimatedMinutes: 200,
       capacity: 35,
       slotsRemaining: 29,
@@ -319,6 +336,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Leave glare and cropped tags in a separate class rather than guessing the number',
       ],
       payAmountUsd: premium.labels,
+      payByRegion: premiumPay(premium.labels),
       estimatedMinutes: 220,
       capacity: 30,
       slotsRemaining: 24,
@@ -348,6 +366,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
         'Leave a glossary entry for every recurring term you had to decide once',
       ],
       payAmountUsd: premium.translation,
+      payByRegion: premiumPay(premium.translation),
       estimatedMinutes: 210,
       capacity: 25,
       slotsRemaining: 21,

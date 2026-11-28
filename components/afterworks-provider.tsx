@@ -18,7 +18,7 @@
  */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { jobVisibleInRegion } from '@/lib/job-regions'
+import { jobVisibleInRegion, sampleCatalogueForRegion } from '@/lib/job-regions'
 import { seedRegionalJobs } from '@/lib/regional-jobs'
 import { findListingCard, listingCards } from '@/lib/job-cards'
 import { mergeCatalogueAdditive } from '@/lib/job-catalogue'
@@ -357,7 +357,13 @@ export function AfterWorksProvider({ children }: { children: ReactNode }) {
       authoritative,
       // The region boards are part of the sample catalogue too, or a deployment with no live
       // catalogue shows a single board and no cards on the other three.
-      sample: () => [...seedJobs(), ...seedRegionalJobs(), ...listingCards()],
+      //
+      // Priced through the *same* rule the server route uses. The sample catalogue used to reach the
+      // screen raw, so a deployment with no live catalogue showed the Africa board carrying its
+      // American-rate cards at their American pay while the server would have paid the African
+      // ceiling for them — two numbers for one card, and the board's own ceiling bypassed.
+      sample: () =>
+        sampleCatalogueForRegion([...seedJobs(), ...seedRegionalJobs(), ...listingCards()], region),
       at: new Date().toISOString(),
     })
     if (next === catalogueRef.current) return

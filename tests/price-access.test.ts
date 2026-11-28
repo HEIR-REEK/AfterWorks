@@ -272,3 +272,44 @@ test('a per-card charge grants the card, not a region', () => {
   const webhook = readFileSync('app/api/paystack/webhook/route.ts', 'utf8')
   assert.match(webhook, /isCardAccess/, 'the webhook grants the same thing, so a lost redirect still opens the card')
 })
+
+// ─── The board card: the surface the member actually reads ───────────────────
+
+test('no member-facing surface offers to "unlock training" any more', () => {
+  // This is the string the platform kept seeing. The fee buys access to a card or a region's prices,
+  // never a lesson, so the phrase must not survive anywhere a member can read it.
+  const surfaces = [
+    'components/job-card.tsx',
+    'app/jobs/page.tsx',
+    'app/jobs/[id]/page.tsx',
+    'app/training/[id]/page.tsx',
+    'app/dashboard/page.tsx',
+    'components/region-tabs.tsx',
+    'components/training-push.tsx',
+  ]
+  for (const file of surfaces) {
+    const source = readFileSync(file, 'utf8')
+    // Strip comments: the history of the rule is allowed to explain itself.
+    const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    assert.doesNotMatch(code, /Unlock Training/i, `${file} still offers to unlock training`)
+    assert.doesNotMatch(code, /Training Unlocked/i, `${file} still says training was unlocked`)
+  }
+})
+
+test('the board card states the price of opening the card, from the shared rule', () => {
+  const card = readFileSync('components/job-card.tsx', 'utf8')
+  assert.match(card, /cardAccessKind\(/, 'the board card uses the same rule as the checkout and server')
+  assert.match(card, /Pay \$\{trainingFee\} to Open This Card/, 'a per-card fee says what it opens')
+  assert.match(card, /Pay \$\{trainingFee\} to Access \$\{job\.region\} Prices/, 'and a foreign card names its region')
+  // The badge is driven by whether the card is *open*, not by whether it has modules.
+  assert.match(card, /cardOpen/)
+  assert.doesNotMatch(card, /Payment Required — /, 'the old fee badge is gone')
+})
+
+test('a paid card reads as open on the board, before any click', async () => {
+  const { cardAccessKind } = await import('@/lib/price-access')
+  // The three ways a card is open, all decided by the shared rule plus the two entitlements.
+  assert.equal(cardAccessKind({ card: { region: 'Africa', trainingFeeUsd: 0 }, ownRegion: 'Africa' }), 'free')
+  assert.equal(cardAccessKind({ card: { region: 'Africa', trainingFeeUsd: 4 }, ownRegion: 'Africa' }), 'card')
+  assert.equal(cardAccessKind({ card: { region: 'Americas', trainingFeeUsd: 12 }, ownRegion: 'Africa' }), 'region')
+})

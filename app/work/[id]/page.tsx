@@ -150,8 +150,10 @@ export default async function PublicJobPage({ params }: Props) {
                     <p className="font-medium">{job.trainingRequired ? 'Complete the full training course for this card' : 'No training course — this card is assessment-only'}</p>
                     <p className="mt-1 text-muted-foreground">
                       {job.trainingRequired
-                        ? `The course is free. The task unlocks after the required identity check is approved, and pays its hourly rate when you finish it.`
-                        : 'This card has no training course — it is a task and an assessment. Nothing is charged for it; the task unlocks once your identity check is approved.'}
+                        ? job.trainingFeeUsd && job.trainingFeeUsd > 0
+                          ? `This card charges ${formatUsd(job.trainingFeeUsd)} once to open it — its course and its paid task. The charge is shown again before you pay, and the task opens once your identity check is approved.`
+                          : `The course is free. The task opens after the required identity check is approved, and pays its hourly rate when you finish it.`
+                        : 'This card has no training course — it is a task and an assessment. Nothing is charged for it; the task opens once your identity check is approved.'}
                     </p>
                   </div>
                 </li>

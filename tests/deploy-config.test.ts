@@ -64,3 +64,23 @@ test('the blueprint runs on the free instance type, and nothing paid-only is dec
   // on the free type rather than graceful.
   assert.doesNotMatch(yaml, /maxShutdownDelaySeconds/)
 })
+
+test('the public job page never calls a paid card free', async () => {
+  // The live /work/ page said "The course is free" for a card that charges $12 to open. It read
+  // `trainingRequired` and stopped there, so every paid card was advertised as free on the one
+  // surface that needs no sign-in to read.
+  const page = readFileSync('app/work/[id]/page.tsx', 'utf8')
+  const section = page.slice(page.indexOf('Requirements and application flow'), page.indexOf('Pass the job assessment'))
+  assert.match(section, /trainingFeeUsd/, 'the flow must read the fee')
+  assert.match(section, /charges \$\{formatUsd\(job\.trainingFeeUsd\)\}/, 'and state it when there is one')
+
+  // The rule itself, exercised: a card with a fee says so; a card without one is free.
+  const describe = (job: { trainingRequired: boolean; trainingFeeUsd?: number }) => {
+    if (!job.trainingRequired) return 'no course'
+    if (job.trainingFeeUsd && job.trainingFeeUsd > 0) return `charges ${job.trainingFeeUsd}`
+    return 'The course is free'
+  }
+  assert.match(describe({ trainingRequired: true, trainingFeeUsd: 12 }), /charges 12/)
+  assert.doesNotMatch(describe({ trainingRequired: true, trainingFeeUsd: 12 }), /free/)
+  assert.match(describe({ trainingRequired: true }), /free/)
+})

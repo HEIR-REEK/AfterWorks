@@ -144,6 +144,33 @@ In the console it is **Re-price live cards** beside the import button: the first
 list and writes nothing, the second writes it. Editing a card by hand does not disturb its price
 table — a save that does not touch the rate table keeps the stored one.
 
+### Refreshing card copy (Refresh card copy)
+
+The import **skips ids that already exist**, and the re-price **never touches copy**. Neither can fix
+a card that is already published with the wrong wording — and the American-jobs change moved the
+wording as well as the price. **Refresh card copy**, beside the other two buttons, is the step that
+does:
+
+1. click once — it previews every card whose live document differs from the catalogue, showing the old
+   title above the new one, the price change and how many fields move;
+2. click again — it writes them.
+
+It writes title, category, brief, responsibilities, the course modules, the assessment, the price,
+the access fee, the estimated time and the American-client marker. It **never** writes capacity,
+slots, status, region or closing date — those belong to whoever runs the board.
+
+```bash
+npm run reauthor:catalogue -- --dry-run     # the same preview, from a shell
+npm run reauthor:catalogue
+npm run reauthor:catalogue -- --ids job-africa-call-transcription
+npm run reauthor:catalogue -- --prices-only  # commercial fields only, no copy
+```
+
+A card whose stored price contradicts its access fee — an American card paying less than $46 while
+charging $12 — is marked **"Being re-priced — opening shortly"** on the board and cannot be bought
+until it is refreshed. That state is the live `$11.76 for $12.00` card, and it is not a wording
+problem: nothing may be sold against it.
+
 ### American-client jobs
 
 A card that carries the **Access Americas Jobs** logic is a job offered in America, not a local card

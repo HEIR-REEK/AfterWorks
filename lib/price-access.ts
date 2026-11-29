@@ -23,7 +23,7 @@
  */
 
 import { trainingFeeForRegion, type PayRegion } from '@/lib/pay-regions'
-import { AMERICAN_JOB_MIN_USD, isAmericanJob } from '@/lib/american-jobs'
+import { AMERICAN_JOB_MIN_USD, isAmericanJob, needsCatalogueRefresh } from '@/lib/american-jobs'
 
 /** The order the price tiers are advertised in: cheapest first, the member's own region excluded. */
 export function priceTierOrder(own: PayRegion): PayRegion[] {
@@ -144,15 +144,25 @@ export const UNLOCKED_PRICE_REGIONS_FIELD = 'unlockedPriceRegions'
  * member opening a $4 African card was told to "unlock Africa prices" — a board they were already
  * standing on — and the checkout then refused to take the money. The fee had nothing to attach to.
  */
-export type CardAccessKind = 'free' | 'card' | 'region'
+export type CardAccessKind = 'free' | 'card' | 'region' | 'refresh'
 
 export function cardAccessKind(input: {
-  card: { region?: unknown; trainingFeeUsd?: unknown; trainingRequired?: unknown } | null | undefined
+  card: {
+    region?: unknown
+    trainingFeeUsd?: unknown
+    trainingRequired?: unknown
+    payAmountUsd?: unknown
+    americanClient?: unknown
+  } | null | undefined
   /** The region whose board this member works by default (their own). */
   ownRegion: PayRegion
 }): CardAccessKind {
   const fee = Number(input.card?.trainingFeeUsd ?? 0) || 0
   if (fee <= 0) return 'free'
+  // The card is marked American but its stored price is below the American floor — the live
+  // "$11.76 for $12.00" state. Nothing may be sold against a contradictory card: the member would
+  // pay the access price for less than it buys. The board asks for a catalogue refresh instead.
+  if (needsCatalogueRefresh(input.card)) return 'refresh'
   const cardRegion = String(input.card?.region ?? '').trim()
   // A global card, or one on the member's own board, is paid for card by card.
   if (cardRegion === '' || cardRegion === input.ownRegion) return 'card'
@@ -254,6 +264,9 @@ export function cardAccessLabel(input: {
     }
   }
   if (input.kind === 'free') return { badge: '', button: 'Start' }
+  if (input.kind === 'refresh') {
+    return { badge: 'Being re-priced — opening shortly', button: 'Not available yet' }
+  }
   if (input.americasRated) {
     // A job offered in America. The badge leads with what the card *is* — American — because the
     // complaint was that a card on the African board read as African work that charges money: the
@@ -300,6 +313,12 @@ export function paidCardExplanation(input: {
   payUsd?: number
 }): string {
   if (input.kind === 'free' || !(input.feeUsd > 0)) return ''
+  if (input.kind === 'refresh') {
+    return (
+      'This card is being updated to its American rate, so it cannot be opened yet. It will reopen ' +
+      'at the American price within the hour — nothing has been charged.'
+    )
+  }
   const premium = premiumRateExplanation({
     americasRated: input.americasRated,
     cardRegion: input.cardRegion,

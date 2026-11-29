@@ -208,6 +208,172 @@ export async function repricePublishedCards(opts: {
   return { changes, written: writes.length }
 }
 
+/**
+ * The card copy a re-author would write, and whether it differs from what is stored.
+ *
+ * `repricePublishedCards()` deliberately writes prices only — it exists so a price fix never rewrites
+ * an operator's words. But the American-jobs change moved every paid card's *copy* too: "Transcribe
+ * African customer support calls" had to become "Transcribe support calls for a US telecom client",
+ * because a card whose title names Africa and whose badge says American is the exact confusion the
+ * platform reported. There was no path that could write that, so a title could only be fixed by hand,
+ * card by card, in a console that reads prices from Firestore and cannot be scripted.
+ *
+ * This is that path. It writes the fields a content change touches — title, brief, responsibilities,
+ * the course and its modules, the assessment, the fee and the client marker — and it writes nothing
+ * an operator is likely to have edited by hand (capacity, slots, status, closing date). Pass
+ * `content: false` to restrict it to the commercial fields, which is what the re-price does.
+ */
+export type ReauthorChange = {
+  id: string
+  fields: string[]
+  from: { title: string; payAmountUsd: number | null; trainingFeeUsd: number | null }
+  to: { title: string; payAmountUsd: number; trainingFeeUsd: number }
+}
+
+const REAUTHOR_CONTENT_FIELDS = [
+  'title',
+  'category',
+  'description',
+  'responsibilities',
+  'trainingNotes',
+  'assessmentQuestions',
+] as const
+
+const REAUTHOR_COMMERCIAL_FIELDS = [
+  'payAmountUsd',
+  'trainingFeeUsd',
+  'trainingRequired',
+  'americanClient',
+  'payByRegion',
+  'estimatedMinutes',
+] as const
+
+/**
+ * The whole write, as a pure decision, so the tests can pin exactly which fields move.
+ *
+ * `stored` is the Firestore document. Only fields that genuinely differ are written, which is what
+ * makes the operation safe to re-run on a catalogue that is already correct.
+ */
+export function planReauthor(
+  job: Job,
+  stored: Record<string, unknown>,
+  opts: { content?: boolean; actorEmail?: string } = {},
+): { change: ReauthorChange; unchanged: boolean; payload?: Record<string, unknown> } {
+  const content = opts.content !== false
+  const wanted: Record<string, unknown> = {
+    ...(content ? starterJobInput(job) : {}),
+    payAmountUsd: job.payAmountUsd,
+    trainingFeeUsd: job.trainingRequired ? Number(job.trainingFeeUsd ?? 0) || 0 : Number(job.trainingFeeUsd ?? 0) || 0,
+    trainingRequired: job.trainingRequired === true,
+    americanClient: job.americanClient === true,
+    ...(job.payByRegion ? { payByRegion: job.payByRegion } : {}),
+    estimatedMinutes: job.estimatedMinutes,
+  }
+  // Never wholesale-copy a field we do not own: capacity, slots, region, status and the closing date
+  // belong to whoever is running the board.
+  const allowed = new Set<string>([
+    ...(content ? [...REAUTHOR_CONTENT_FIELDS] : []),
+    ...REAUTHOR_COMMERCIAL_FIELDS,
+  ])
+
+  const fields: string[] = []
+  const payload: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(wanted)) {
+    if (!allowed.has(key)) continue
+    if (sameValue(stored[key], value)) continue
+    fields.push(key)
+    payload[key] = value
+  }
+  // A card that is no longer American must have the marker removed, not written as `false`: the
+  // reader treats a present-but-false marker as local work either way, but a bare `false` in the
+  // document reads as a decision an operator made.
+  if (!job.americanClient && stored.americanClient !== undefined) {
+    if (!fields.includes('americanClient')) fields.push('americanClient')
+    payload.americanClient = false
+  }
+  if (!job.payByRegion && stored.payByRegion !== undefined && !fields.includes('payByRegion')) {
+    fields.push('payByRegion')
+    payload.payByRegion = null
+  }
+
+  const change: ReauthorChange = {
+    id: job.id,
+    fields,
+    from: {
+      title: String(stored.title ?? ''),
+      payAmountUsd: Number.isFinite(Number(stored.payAmountUsd)) ? Number(stored.payAmountUsd) : null,
+      trainingFeeUsd: stored.trainingFeeUsd === undefined ? null : Number(stored.trainingFeeUsd),
+    },
+    to: {
+      title: job.title,
+      payAmountUsd: Number(job.payAmountUsd) || 0,
+      trainingFeeUsd: Number(job.trainingFeeUsd ?? 0) || 0,
+    },
+  }
+
+  if (fields.length === 0) return { change, unchanged: true }
+  return {
+    change,
+    unchanged: false,
+    payload: {
+      ...payload,
+      updatedAt: new Date().toISOString(),
+      updatedBy: opts.actorEmail?.trim() || STARTER_IMPORT_ACTOR,
+    },
+  }
+}
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (a === undefined || a === null) return b === undefined || b === null
+  if (b === undefined || b === null) return false
+  if (typeof a === 'object' && typeof b === 'object') return JSON.stringify(a) === JSON.stringify(b)
+  return false
+}
+
+/**
+ * Re-author published cards from the catalogue.
+ *
+ * Unlike the importer this is not restricted to the import batch: the cards that need fixing are the
+ * hand-authored originals, and unlike the re-price it can write their copy, because the copy is what
+ * changed. Ids still resolve against the seed catalogue only, so it can never be pointed at a
+ * document that has no catalogue card behind it.
+ */
+export async function reauthorPublishedCards(opts: {
+  ids?: string[]
+  dryRun?: boolean
+  content?: boolean
+  actorEmail?: string
+} = {}): Promise<{ changes: ReauthorChange[]; written: number }> {
+  const byId = new Map(importableCards().map((job) => [job.id, job]))
+  const requested = opts.ids && opts.ids.length > 0 ? opts.ids.map((id) => id.trim()).filter(Boolean) : [...byId.keys()]
+  const ids = [...new Set(requested)]
+  const unknown = ids.filter((id) => !byId.has(id))
+  if (unknown.length > 0) {
+    throw new StarterImportError(`Not a seeded card id: ${unknown.join(', ')}`, 'unknown_ids')
+  }
+
+  const db = dbOrNull()
+  if (!db) throw new StarterImportError('Firebase Admin is not configured.', 'storage_unavailable')
+
+  const changes: ReauthorChange[] = []
+  const writes: { ref: { set: (data: Record<string, unknown>, opts: { merge: boolean }) => Promise<unknown> }; payload: Record<string, unknown> }[] = []
+  for (const id of ids) {
+    const ref = db.collection('jobs').doc(id)
+    const snap = await ref.get()
+    if (!snap.exists) continue
+    const plan = planReauthor(byId.get(id)!, (snap.data() ?? {}) as Record<string, unknown>, {
+      content: opts.content,
+      actorEmail: opts.actorEmail,
+    })
+    if (plan.unchanged) continue
+    changes.push(plan.change)
+    if (!opts.dryRun && plan.payload) writes.push({ ref, payload: plan.payload })
+  }
+  for (const { ref, payload } of writes) await ref.set(payload, { merge: true })
+  return { changes, written: writes.length }
+}
+
 export async function importStarterJobs(opts: {
   ids?: string[]
   overwrite?: boolean

@@ -395,7 +395,7 @@ export default function AdminJobsPage() {
     // ── Validate the learning content before it leaves the browser ──────────
     const fee = Number(editing.trainingFeeUsd)
     if (editingHasTraining && !(Number.isFinite(fee) && fee >= 0.0001 && fee <= 1000)) {
-      push('error', 'This card has training, so it needs a fee between $0.0001 and $1,000 — amounts under $1 are fine, the KES charge is rounded. Remove every training section to make it an assessment-only card with no fee.')
+      push('error', 'A card with a course requires an access fee between $0.0001 and $1,000 — amounts under $1 are fine, the KES charge is rounded. Remove every module to make it a free assessment-only card.')
       return
     }
     const cleanedQuestions = editing.assessmentQuestions.map((question, index) => {
@@ -656,9 +656,9 @@ export default function AdminJobsPage() {
                     <StatusBadge tone={job.status === 'open' ? 'success' : job.status === 'paused' ? 'warning' : 'neutral'}>{job.status}</StatusBadge>
                     <StatusBadge tone="info">{job.category}</StatusBadge>
                     {jobHasTraining(job) ? (
-                      <StatusBadge tone="warning">training · {formatUsd(trainingFeeUsdFor(job.trainingFeeUsd))}</StatusBadge>
+                      <StatusBadge tone="warning">access · {formatUsd(trainingFeeUsdFor(job.trainingFeeUsd))}</StatusBadge>
                     ) : (
-                      <StatusBadge tone="neutral">assessment only</StatusBadge>
+                      <StatusBadge tone="neutral">free to open</StatusBadge>
                     )}
                     {job.requiresVerified && <StatusBadge tone="info">KYC required</StatusBadge>}
                   </div>
@@ -851,10 +851,10 @@ export default function AdminJobsPage() {
                   >
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                       <GraduationCap className="size-3.5 text-primary" />
-                      Training + assessment
+                      Course + assessment
                     </span>
                     <span className="text-[11px] leading-snug text-muted-foreground">
-                      Workers pay the card's access fee, work through the modules, then the paid task.
+                      Workers pay the access fee, work through the modules, then the paid task.
                     </span>
                   </button>
                   <button
@@ -867,7 +867,7 @@ export default function AdminJobsPage() {
                   >
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                       <HelpCircle className="size-3.5 text-primary" />
-                      Assessment only
+                      Assessment only (free)
                     </span>
                     <span className="text-[11px] leading-snug text-muted-foreground">
                       No modules. Verified workers go straight to the paid task, then apply.

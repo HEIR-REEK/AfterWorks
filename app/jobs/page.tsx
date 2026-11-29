@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useAfterWorks } from '@/components/afterworks-provider'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { AlertCircle, ChevronRight, GraduationCap, RefreshCw, Search } from 'lucide-react'
+import { AlertCircle, ChevronRight, Globe2, RefreshCw, Search } from 'lucide-react'
 import { JobCard } from '@/components/job-card'
 import { ExternalJobsSection } from '@/components/external-jobs-section'
 import { LockedRegionPanel, RegionTabs, type BoardRegion } from '@/components/region-tabs'
@@ -144,7 +144,10 @@ function JobsPageInner() {
             <div className="flex flex-col gap-1">
               <h3 className="text-sm font-semibold text-warning-foreground">Action Required: Update your profile</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Complete your profile and identity verification to start training, take paid tasks and receive payments. Most cards cost nothing to open; a card that shows a fee charges it once to open that card, and a card priced for another region charges to access that region’s prices. Training and tasks stay locked until the check is approved.
+                Complete your profile and identity verification to take paid tasks and receive payments. Most cards
+                cost nothing to open; a card that shows a fee charges it once — the payment for access to other
+                regions’ jobs — and that opens the card. The course and the task stay locked until the check is
+                approved.
               </p>
             </div>
           </div>
@@ -193,8 +196,8 @@ function JobsPageInner() {
                 : 'border-warning/50 bg-warning/10 text-warning-foreground hover:bg-warning/20',
             )}
           >
-            <GraduationCap className="size-3.5" aria-hidden />
-            Training required
+            <Globe2 className="size-3.5" aria-hidden />
+            Access fee required
           </button>
         </div>
 

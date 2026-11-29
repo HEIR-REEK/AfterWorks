@@ -471,8 +471,8 @@ function CourseHeader({
               </p>
               <h3 className="mt-0.5 text-base font-bold text-foreground sm:text-lg">
                 {course.level.includes('job-specific')
-                  ? 'Job-specific training course'
-                  : `${job.category} training course`}
+                  ? 'Job-specific course'
+                  : `${job.category} course`}
               </h3>
               <p className="mt-0.5 text-[11px] text-muted-foreground">
                 {course.level} · {units.length} units · {total} lessons · {checkCount} checks · ~{minutes} min
@@ -873,7 +873,7 @@ export function TrainingModules({
           <div className="flex items-center gap-3">
             <CheckCircle2 className="size-8 shrink-0 text-success" />
             <div>
-              <p className="text-sm font-semibold text-success">Training complete</p>
+              <p className="text-sm font-semibold text-success">Course complete</p>
               <p className="text-xs text-muted-foreground">
                 You finished all {total} lessons across {units.length} units. The assessment below is
                 now unlocked.

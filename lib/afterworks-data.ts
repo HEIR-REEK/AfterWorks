@@ -561,7 +561,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-audio-sw',
       region: 'Africa',
-      title: 'Transcribe Swahili support calls for a US telecom client',
+      title: 'Transcribe Swahili calls for a US telecom client',
       category: 'Transcription',
       description:
         'A US telecom client records short customer support calls (2–4 min each) from its East African line and needs accurate Swahili transcripts. Clear audio, familiar everyday vocabulary.',
@@ -597,7 +597,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-medical-transcription',
       region: 'Africa',
-      title: 'Transcribe medical consultations for a US telehealth client',
+      title: 'Transcribe consultations for a US telehealth client',
       category: 'Transcription',
       description:
         'A US telehealth client sends encrypted doctor-patient consultations and needs clean text. Requires attention to medical terminology — an American glossary is provided. High accuracy is critical.',
@@ -662,7 +662,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-legal-transcription',
       region: 'Africa',
-      title: 'Transcribe court recordings for a US litigation-support firm',
+      title: 'Transcribe court audio for a US litigation firm',
       category: 'Transcription',
       description:
         'A US litigation-support firm needs hearings and depositions transcribed with high accuracy. Legal terminology glossary provided. Strict US court formatting guidelines apply.',
@@ -701,7 +701,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-image-label',
       region: 'Africa',
-      title: 'Label street-scene images for a US mapping dataset',
+      title: 'Label street scenes for a US mapping client',
       category: 'Image Labeling',
       description:
         'A US mapping company needs bounding boxes around vehicles, pedestrians and road signs in street-level photos. Full guidelines provided; consistency matters more than speed.',
@@ -796,7 +796,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-satellite-label',
       region: 'Africa',
-      title: 'Classify land use in satellite imagery for a US geospatial client',
+      title: 'Classify satellite land use for a US geospatial client',
       category: 'Image Labeling',
       description:
         'A US geospatial client needs satellite tiles classified as farmland, urban, forest, water or barren. Detailed training module with examples for each class.',
@@ -1127,7 +1127,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-sentiment-research',
       region: 'Africa',
-      title: 'Rate customer reviews for a US consumer brand',
+      title: 'Rate reviews for a US consumer brand',
       category: 'Research',
       description:
         'A US consumer brand needs its reviews rated for sentiment (positive / neutral / negative) and tagged by main topic. Training covers edge cases.',
@@ -1165,7 +1165,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-finance-data-review',
       region: 'Africa',
-      title: 'Validate financial statements for a US AI dataset',
+      title: 'Validate statements for a US AI dataset',
       category: 'Data Entry',
       description:
         'A US data client needs digitised financial statements reviewed so every figure is correctly extracted. Requires attention to detail and basic numeracy. Comprehensive training included.',
@@ -1263,7 +1263,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-swahili-radio-interviews',
       region: 'Africa',
-      title: 'Transcribe Swahili radio interviews for a US media archive',
+      title: 'Transcribe radio interviews for a US media archive',
       category: 'Transcription',
       description:
         'A US media archive is preserving a county radio series: eight interviews, six to nine minutes each. The audio is clean, but callers, music beds and the occasional name are not. You get a speaker key, a names list and the station house style.',
@@ -1343,7 +1343,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-construction-ppe-label',
       region: 'Africa',
-      title: 'Label construction-site photos for a US safety-AI client',
+      title: 'Label site photos for a US safety-AI client',
       category: 'Image Labeling',
       description:
         'A US safety-AI client needs 240 construction-site photographs annotated with boxes for helmets, high-visibility vests, ladders, scaffolds and open edges. The taxonomy includes an edge-case gallery for occlusion, distance and motion blur.',
@@ -1427,7 +1427,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-clinic-intake-entry',
       region: 'Africa',
-      title: 'Digitise clinic intake forms for a US health-record client',
+      title: 'Digitise intake forms for a US health-records client',
       category: 'Data Entry',
       description:
         'A US health-record client needs 180 handwritten patient intake forms keyed into a secure structured template. You will enter only the approved fields, use exception codes for missing or illegible answers, and keep every record inside the platform.',
@@ -1526,7 +1526,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-maternal-health-leaflets',
       region: 'Africa',
-      title: 'Translate maternal-health leaflets EN → Swahili',
+      title: 'Translate maternal-health leaflets for a US foundation',
       category: 'Translation',
       description:
         'Public-health leaflets for East African clinics, funded and supplied by a US charitable foundation that wants them readable by a first-time mother, not written for a ministry file. Translate 20 maternal-health leaflets (300–600 words each) from English into clear, respectful Swahili for community clinics. A clinical glossary and two approved reference leaflets are provided.',
@@ -1571,7 +1571,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-kikuyu-training-subtitles',
       region: 'Africa',
-      title: 'Create Kikuyu subtitles for a US training-video client',
+      title: 'Create Kikuyu subtitles for a US learning client',
       category: 'Translation',
       description:
         'A US learning company needs timed Kikuyu subtitles for 14 training videos (three to five minutes each). The client supplies a terminology glossary, character limits and two worked examples; the audio is clear and the speakers are identified.',
@@ -1632,7 +1632,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-grant-deadline-research',
       region: 'Africa',
-      title: 'Compile verified grant deadlines for a US foundation',
+      title: 'Compile grant deadlines for a US foundation',
       category: 'Research',
       description:
         'A US foundation funding East African NGOs needs a verified list of 55 grant opportunities: funder, programme, deadline, eligibility, award range and the official application page. Aggregator sites are leads, not evidence.',
@@ -1909,7 +1909,7 @@ export function seedJobs(): Job[] {
     {
       id: 'job-code-diff-review',
       region: 'Africa',
-      title: 'Review pull-request diffs for a US engineering client',
+      title: 'Review pull requests for a US engineering client',
       category: 'Content Review',
       description:
         'A US engineering client needs small pull-request diffs (10–40 changed lines, one or two files) read beside the brief that asked for the change, to decide whether the diff does what was asked — plus what it breaks. You are reviewing, not rewriting: the deliverable is a short findings list a maintainer can act on.',

@@ -18,14 +18,14 @@ const component = readFileSync(join(ROOT, 'components/training-push.tsx'), 'utf8
 test('the landing page carries the training → higher-pay section and a hero link to it', () => {
   assert.match(landing, /TrainingPushSection/)
   assert.match(component, /id="training"/, 'the training section needs an anchor')
-  assert.match(landing, /Get trained for higher-paying jobs/, 'the hero pill is the eye-catcher')
-  assert.match(component, /Get trained\. Get the higher-paying jobs\./)
+  assert.match(landing, /Access other regions/, 'the hero pill is the eye-catcher')
+  assert.match(component, /Jobs offered in other regions\. Priced in American money\./)
 })
 
 test('the dashboard surfaces the training banner with live board numbers', () => {
   assert.match(dashboard, /TrainingPushBanner/)
-  assert.match(dashboard, /trainingJobs\.length/, 'the banner must use the live training-job count')
-  assert.match(dashboard, /topTrainingPay/, 'the banner must use the live top training pay')
+  assert.match(dashboard, /accessJobs\.length/, 'the banner must use the live paid-card count')
+  assert.match(dashboard, /topTrainingPay/, 'the banner must use the live top pay')
 })
 
 test('the training CTA lands on a board that can actually filter for training jobs', () => {

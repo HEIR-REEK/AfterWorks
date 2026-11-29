@@ -146,7 +146,7 @@ test('the same card reads the same on all four boards: Access Americas Jobs, $12
   assert.doesNotMatch(onAmericas, /American rate —/, 'no rate comparison where it is the local rate')
   // Anywhere else it explains itself in the platform's order: what it is, what it pays, what it costs.
   const why = paidCardExplanation({ kind: 'card', feeUsd: 12, cardRegion: 'Africa', ownRegion: 'Africa', americasRated: true, payUsd: 60 })
-  assert.match(why, /American job card/)
+  assert.match(why, /offered in the Americas/)
   assert.match(why, /\$60\.00/)
   assert.match(why, /\$12\.00/)
 })
@@ -250,4 +250,76 @@ test('the console can show an operator which cards are American jobs', () => {
   assert.match(page, /American job/)
   // And the editor can set it, since it is the one field that decides the access logic.
   assert.match(page, /americanClient/)
+})
+
+// ─── The wording: American work, and no "training" anywhere ───────────────────
+
+test('a paid card is described as an American job, never as local work that charges', () => {
+  // The complaint, in the member's words: "we are telling them to pay for jobs in africa in african
+  // board and yet its supposed to be jobs in america in african board". So the badge names the
+  // client's region first, and the sentence says the job is offered in the Americas.
+  const label = cardAccessLabel({ kind: 'card', feeUsd: 12, cardRegion: 'Africa', americasRated: true, open: false })
+  assert.equal(label.badge, 'American job · pay $12.00 to access')
+  assert.equal(label.button, 'Access Americas Jobs')
+
+  const why = paidCardExplanation({
+    kind: 'card',
+    feeUsd: 12,
+    cardRegion: 'Africa',
+    ownRegion: 'Africa',
+    americasRated: true,
+    payUsd: 46,
+  })
+  assert.match(why, /offered in the Americas/, 'it says where the job is offered')
+  assert.match(why, /American client's work/, 'and whose work it is')
+  assert.match(why, /access to other regions' jobs/, 'and what the payment buys')
+  assert.doesNotMatch(why, /training/i, 'the payment is never called training')
+  assert.doesNotMatch(why, /Open This Card/i)
+
+  // A local band is only quoted where one is defined — the African band must not appear on an Asian
+  // card, which is what happened when the fallback was `LOCAL_BOARD_BAND.Africa`.
+  const asia = paidCardExplanation({
+    kind: 'card',
+    feeUsd: 12,
+    cardRegion: 'Asia',
+    ownRegion: 'Asia',
+    americasRated: true,
+    payUsd: 52,
+  })
+  assert.doesNotMatch(asia, /\$6–\$14/, 'no African band above Asian work')
+})
+
+test('every card that states a price says whose job it is', () => {
+  // A card title has to carry its client, or the card reads as local work again — which is exactly
+  // what "Transcribe African customer support calls" did while charging American rates.
+  const american = everyCard().filter((card) => card.americanClient === true)
+  assert.ok(american.length >= 40, `expected the American catalogue, found ${american.length}`)
+  for (const card of american) {
+    assert.match(card.title, /\bUS\b|American/i, `${card.id} does not name its American client: ${card.title}`)
+    assert.ok(card.title.length <= 90, `${card.id} title is too long to scan: ${card.title}`)
+  }
+})
+
+test('no member-facing payment copy calls the access payment training', () => {
+  // The platform's instruction: "remove all 'training' words, replace them with 'access other
+  // regions'". A course is still a course; the money is access.
+  const surfaces = [
+    'components/job-card.tsx',
+    'app/jobs/[id]/page.tsx',
+    'app/training/[id]/page.tsx',
+    'app/work/[id]/page.tsx',
+    'components/training-push.tsx',
+    'app/jobs/page.tsx',
+  ]
+  for (const file of surfaces) {
+    const source = readFileSync(file, 'utf8')
+    assert.doesNotMatch(
+      source,
+      /training payment|Pay .{0,12}to Start Training|Training & Assessment|Start Training|training fee/i,
+      `${file}: still calls the access payment training`,
+    )
+  }
+  // And the actions a paid surface offers use the shared wording.
+  const priceAccess = readFileSync('lib/price-access.ts', 'utf8')
+  assert.match(priceAccess, /CARD_ACCESS_ACTION = 'Access other regions'/)
 })

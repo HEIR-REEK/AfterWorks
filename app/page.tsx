@@ -12,7 +12,7 @@ import {
   FileAudio,
   Fingerprint,
   Gift,
-  GraduationCap,
+  Globe2,
   Image as ImageIcon,
   Languages,
   Lock,
@@ -319,8 +319,8 @@ export default function LandingPage() {
                 href="#training"
                 className="mt-4 inline-flex items-center gap-2 rounded-full border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs font-semibold text-warning-foreground transition-colors hover:bg-warning/20"
               >
-                <GraduationCap className="size-3.5" aria-hidden />
-                Get trained for higher-paying jobs
+                <Globe2 className="size-3.5" aria-hidden />
+                Access other regions, earn in dollars
                 <ArrowRight className="size-3.5" aria-hidden />
               </Link>
 
@@ -1002,7 +1002,7 @@ export default function LandingPage() {
                 </li>
                 <li>
                   <a href="#training" className="transition-colors hover:text-foreground">
-                    Training
+                    Other regions
                   </a>
                 </li>
                 <li>

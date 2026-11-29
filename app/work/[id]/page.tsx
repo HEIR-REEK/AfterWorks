@@ -6,7 +6,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
-  GraduationCap,
+  BookOpen,
   ShieldCheck,
   Users,
 } from 'lucide-react'
@@ -147,13 +147,13 @@ export default async function PublicJobPage({ params }: Props) {
                 <li className="flex gap-3">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">3</span>
                   <div>
-                    <p className="font-medium">{job.trainingRequired ? 'Complete the full training course for this card' : 'No training course — this card is assessment-only'}</p>
+                    <p className="font-medium">{job.trainingRequired ? 'A short course comes with this card' : 'No course — this card is assessment-only'}</p>
                     <p className="mt-1 text-muted-foreground">
                       {job.trainingRequired
                         ? job.trainingFeeUsd && job.trainingFeeUsd > 0
-                          ? `This card charges ${formatUsd(job.trainingFeeUsd)} once to open it — its course and its paid task. The charge is shown again before you pay, and the task opens once your identity check is approved.`
-                          : `The course is free. The task opens after the required identity check is approved, and pays its hourly rate when you finish it.`
-                        : 'This card has no training course — it is a task and an assessment. Nothing is charged for it; the task opens once your identity check is approved.'}
+                          ? `Opening this card costs ${formatUsd(job.trainingFeeUsd)} once — the payment for access to other regions' jobs. It is shown again before you pay, and the card opens once your identity check is approved.`
+                          : `There is nothing to pay for this card. The course and task open after the required identity check is approved, and the task pays its hourly rate when you finish it.`
+                        : 'This card is free to open — it is a task and an assessment. Nothing is charged; the task opens once your identity check is approved.'}
                     </p>
                   </div>
                 </li>
@@ -187,7 +187,7 @@ export default async function PublicJobPage({ params }: Props) {
                 <div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-2 text-muted-foreground"><Users className="size-4" /> Slots</dt><dd className="font-medium">{job.slotsRemaining} of {job.capacity} open</dd></div>
                 <div className="flex items-center justify-between gap-3"><dt className="text-muted-foreground">Closes</dt><dd className="font-medium">{closingDate(job.closesAt)}</dd></div>
                 {job.trainingRequired && (
-                  <div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-2 text-muted-foreground"><GraduationCap className="size-4" /> Training</dt><dd className="font-medium">Free</dd></div>
+                  <div className="flex items-center justify-between gap-3"><dt className="flex items-center gap-2 text-muted-foreground"><BookOpen className="size-4" /> Course</dt><dd className="font-medium">Included</dd></div>
                 )}
               </dl>
               <Link href="/sign-up" className="mt-5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90">

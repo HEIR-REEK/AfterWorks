@@ -66,23 +66,23 @@ test('the blueprint runs on the free instance type, and nothing paid-only is dec
 })
 
 test('the public job page never calls a paid card free', async () => {
-  // The live /work/ page said "The course is free" for a card that charges $12 to open. It read
-  // `trainingRequired` and stopped there, so every paid card was advertised as free on the one
-  // surface that needs no sign-in to read.
+  // The live /work/ page once advertised a card that charges $12 to open as "free". It read
+  // `trainingRequired` and stopped there, so paid cards went out free on the one surface that needs
+  // no sign-in to read.
   const page = readFileSync('app/work/[id]/page.tsx', 'utf8')
   const section = page.slice(page.indexOf('Requirements and application flow'), page.indexOf('Pass the job assessment'))
   assert.match(section, /trainingFeeUsd/, 'the flow must read the fee')
-  assert.match(section, /charges \$\{formatUsd\(job\.trainingFeeUsd\)\}/, 'and state it when there is one')
+  assert.match(section, /Opening this card costs \$\{formatUsd\(job\.trainingFeeUsd\)\}/, 'and state it when there is one')
+  assert.match(section, /access to other regions' jobs/, 'and say what the payment buys')
+  // The wording the platform retired: a paid card was being advertised as a free course.
+  assert.doesNotMatch(section, /The course is free/)
 
   // The rule itself, exercised: a card with a fee says so; a card without one is free.
-  const describe = (job: { trainingRequired: boolean; trainingFeeUsd?: number }) => {
-    if (!job.trainingRequired) return 'no course'
-    if (job.trainingFeeUsd && job.trainingFeeUsd > 0) return `charges ${job.trainingFeeUsd}`
-    return 'The course is free'
-  }
-  assert.match(describe({ trainingRequired: true, trainingFeeUsd: 12 }), /charges 12/)
-  assert.doesNotMatch(describe({ trainingRequired: true, trainingFeeUsd: 12 }), /free/)
-  assert.match(describe({ trainingRequired: true }), /free/)
+  const describe = (job: { trainingFeeUsd?: number }) =>
+    job.trainingFeeUsd && job.trainingFeeUsd > 0 ? `Opening this card costs ${job.trainingFeeUsd}` : 'Free to open'
+  assert.match(describe({ trainingFeeUsd: 12 }), /costs 12/)
+  assert.doesNotMatch(describe({ trainingFeeUsd: 12 }), /free/i, 'a paid card is never advertised as free')
+  assert.match(describe({}), /Free to open/)
 })
 
 // ─── Live-data fixes: the importer, and the $14 wall ────────────────────────

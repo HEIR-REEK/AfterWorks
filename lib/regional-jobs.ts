@@ -203,7 +203,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
   return [
     {
       id: regionalJobId(region, 'invoice-entry'),
-      title: `Enter supplier invoices for a US finance client working with ${JOB_REGION_LABELS[region]} suppliers`,
+      title: `Enter ${JOB_REGION_LABELS[region]} supplier invoices for a US finance client`,
       category: 'Data Entry',
       region,
       description:
@@ -235,7 +235,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'content-review'),
-      title: `Review ${JOB_REGION_LABELS[region]} marketplace listings for a US marketplace`,
+      title: `Review ${JOB_REGION_LABELS[region]} listings for a US marketplace`,
       category: 'Content Review',
       region,
       description:
@@ -267,7 +267,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'market-research'),
-      title: `Compile a competitor price sheet for a US client's ${JOB_REGION_LABELS[region]} launch`,
+      title: `Compile a ${JOB_REGION_LABELS[region]} price sheet for a US client`,
       category: 'Research',
       region,
       description:
@@ -330,7 +330,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'shelf-labels'),
-      title: `Label ${JOB_REGION_LABELS[region]} shelf photos for a US retailer's planogram audit`,
+      title: `Label ${JOB_REGION_LABELS[region]} shelf photos for a US retailer`,
       category: 'Image Labeling',
       region,
       description: `A US retailer audits the planograms of its ${JOB_REGION_LABELS[region]} stores. Draw a box around every price tag and product face in 400 shelf photographs, then classify each tag as matching the product above it. Two reviewers grade the same photos, and a disagreement is re-checked before it is paid.`,
@@ -361,7 +361,7 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'support-translation'),
-      title: `Translate ${JOB_REGION_LABELS[region]} support replies for a US software client`,
+      title: `Translate ${JOB_REGION_LABELS[region]} replies for a US software client`,
       category: 'Translation',
       region,
       description: `A US software client serves customers in ${JOB_REGION_LABELS[region]}. Translate 150 of its support replies between ${MARKET_DETAIL[region].pair}. Every reply carries a refund amount, a delivery date or a policy sentence, and all three have to survive translation exactly.`,

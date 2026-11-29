@@ -440,7 +440,7 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
     setTrainingComplete(readTrainingProgress(job).complete)
   }, [job])
 
-  // ── Verify a reference and unlock training ──────────────────────────────
+  // ── Verify a reference and open the card it paid for ─────────────────────
   // The server (not this component) decides whether the course is paid: /api/paystack/verify
   // confirms the reference against Paystack and writes the entitlement to the profile document.
   // Returns true when the charge was confirmed, false otherwise (the caller can then decide

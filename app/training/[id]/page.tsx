@@ -654,6 +654,7 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
     cardRegion: cardRegion || ownRegion,
     feeUsd: accessKind === 'free' ? 0 : cardFeeUsd,
     ownRegion,
+    payUsd: Number(job.payAmountUsd ?? 0) || 0,
   })
 
   return (

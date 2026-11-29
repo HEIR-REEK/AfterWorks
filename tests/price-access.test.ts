@@ -344,9 +344,10 @@ test('the six ex-training cards pay Americas rates on every board and charge Ame
     americasRated: true,
     open: false,
   })
-  assert.equal(label.button, 'Pay $12.00 to Access American-Rate Jobs')
-  assert.match(label.badge, /American rate/)
-  assert.doesNotMatch(label.button, /Open This Card/i, 'an American-rated card is not described as a local card')
+  assert.equal(label.button, 'Pay $12.00 to Access This American Card')
+  assert.match(label.badge, /American card/)
+  assert.match(label.badge, /\$12\.00/, 'the badge states the access price')
+  assert.doesNotMatch(label.button, /Open This Card/i, 'an American card is not described as a local card')
 
   // And an ordinary local card still reads as itself.
   const local = cardAccessLabel({ kind: 'card', feeUsd: 4, cardRegion: 'Africa', americasRated: false, open: false })
@@ -365,13 +366,15 @@ test('there is no separate shop page — the price is met on the card', () => {
 
 test('an American-rate card in Africa says so, quotes the African band, and names its own price', async () => {
   const { premiumRateExplanation } = await import('@/lib/price-access')
-  const why = premiumRateExplanation({ americasRated: true, cardRegion: 'Africa', feeUsd: 12, ownRegion: 'Africa' })
+  const why = premiumRateExplanation({ americasRated: true, cardRegion: 'Africa', feeUsd: 12, ownRegion: 'Africa', payUsd: 64 })
 
-  assert.match(why, /American-rate job card/, 'it says what kind of card it is')
-  assert.match(why, /listed on the Africa board/, 'and that it is here in Africa')
-  assert.match(why, /\$6–\$14/, 'and what an ordinary card here pays')
-  assert.match(why, /\$12\.00/, 'and the price to open it')
-  assert.match(why, /this card only/, 'and that the money buys this card, not the board')
+  // The platform's order: what it is, what it pays, what it costs to access.
+  assert.match(why, /This is an American job card with an American price/, 'it says what kind of card it is')
+  assert.match(why, /pays the American rate — \$64\.00/, 'and quotes the rate it actually pays')
+  assert.match(why, /must pay \$12\.00/, 'and the price to access it')
+  assert.match(why, /opens this card only/, 'and that the money buys this card, not the board')
+  assert.match(why, /\$6–\$14/, 'and what an ordinary card here pays, for contrast')
+  assert.match(why, /not the Africa ones/, 'and that it is priced with the American cards')
   // The claim must be true: the African band really is $6–$14.
   const { listingCards } = await import('@/lib/job-cards')
   const africa = (listingCards() as { region?: string; payAmountUsd?: number }[])
@@ -509,4 +512,36 @@ test('an American-rate card pays its American rate and its fee is not capped by 
   assert.equal(payForRegion({ payAmountUsd: 55 }, 'Africa'), 14)
   assert.equal(trainingFeeForRegion({ trainingFeeUsd: 15, payAmountUsd: 14 }, 'Africa'), 14)
   assert.equal(AMERICAS_RATE_FLOOR_USD, 46)
+})
+
+test('no American card is ever priced like an African one, on any board', async () => {
+  const { buildRegionalCatalogue } = await import('@/lib/job-regions')
+  const { seedJobs } = await import('@/lib/afterworks-data')
+  const { seedRegionalJobs, PREMIUM_ACCESS_FEE_USD } = await import('@/lib/regional-jobs')
+  const { listingCards } = await import('@/lib/job-cards')
+  const { taskRateUsd } = await import('@/lib/task-pay')
+
+  const catalogue = [...seedJobs(), ...seedRegionalJobs(), ...listingCards()]
+  const premium = (catalogue as { payByRegion?: unknown; trainingFeeUsd?: number; payAmountUsd?: number }[]).filter(
+    (card) => card.payByRegion && Number(card.trainingFeeUsd ?? 0) > 0,
+  )
+  assert.equal(premium.length, 24, 'six on each of four boards')
+  for (const card of premium) {
+    assert.ok((card.payAmountUsd ?? 0) > 45, `an American card may not pay $${card.payAmountUsd}`)
+    assert.equal(card.trainingFeeUsd, PREMIUM_ACCESS_FEE_USD, 'and always costs the American access price')
+  }
+
+  // On every board it appears on, it is shown at, and paid, its American rate — never the board's.
+  for (const region of ['Africa', 'Asia', 'Europe', 'Americas'] as const) {
+    const board = buildRegionalCatalogue(catalogue, { region, source: 'header' }).jobs as {
+      payAmountUsd: number
+      payByRegion?: unknown
+    }[]
+    const americans = board.filter((card) => card.payByRegion)
+    assert.equal(americans.length, 6, `${region}: six American cards`)
+    for (const card of americans) {
+      assert.equal(card.payAmountUsd, taskRateUsd(card as never, region), `${region}: shown ≠ paid`)
+      assert.ok(card.payAmountUsd > 45, `${region}: an American card dropped to $${card.payAmountUsd}`)
+    }
+  }
 })

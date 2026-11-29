@@ -52,6 +52,7 @@ export function JobCard({ job }: { job: Job }) {
     cardRegion: String(job.region ?? ownRegion),
     feeUsd: accessFee,
     ownRegion: String(ownRegion),
+    payUsd: Number(job.payAmountUsd ?? 0) || 0,
   })
 
   const closing = closingLabel(job.closesAt)

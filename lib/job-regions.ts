@@ -35,6 +35,7 @@ import {
   type PayRegion,
   type RegionalPay,
 } from '@/lib/pay-regions'
+import { isAmericanClientFlag } from '@/lib/american-jobs'
 
 /**
  * The region names are type-only here; the union itself lives in `lib/afterworks-data.ts` next to
@@ -89,13 +90,19 @@ export const JOB_REGION_BLURBS: Record<JobRegion, string> = {
  * two cards that were different before remain different after. Cards already inside the band are left
  * exactly as they are; this only touches the ones the ceiling would otherwise flatten.
  */
-export function spreadBandPrices<T extends { id?: unknown; payAmountUsd?: unknown; payByRegion?: unknown }>(
-  cards: T[],
-  ceiling: number,
-  floor: number,
-): T[] {
-  // Only cards with no explicit per-region table — a stated rate is the admin's decision.
-  const flat = cards.filter((card) => !card.payByRegion && (Number(card.payAmountUsd ?? 0) || 0) > ceiling)
+export function spreadBandPrices<
+  T extends { id?: unknown; payAmountUsd?: unknown; payByRegion?: unknown; americanClient?: unknown },
+>(cards: T[], ceiling: number, floor: number): T[] {
+  // Only cards with no explicit per-region table — a stated rate is the admin's decision — and never
+  // an American job. Its rate belongs to the client's economy, not to the board it is shown on:
+  // spreading a $60 US-client card into the African $6–$14 band would have paid $12 of access for
+  // $10 of work, which is the exact complaint this file exists to answer.
+  const flat = cards.filter(
+    (card) =>
+      !card.payByRegion &&
+      !isAmericanClientFlag(card.americanClient) &&
+      (Number(card.payAmountUsd ?? 0) || 0) > ceiling,
+  )
   if (flat.length < 2) return cards
   const ordered = [...flat].sort(
     (a, b) =>
@@ -138,14 +145,29 @@ export function sampleCatalogueForRegion<T extends { region?: unknown; payAmount
  * Both figures go through the region rule. The board and the payout must never disagree, and neither
  * may a card state a fee the checkout then refuses to charge.
  */
-export function cardForRegion<T extends { region?: unknown; payAmountUsd?: unknown }>(card: T, region: PayRegion): T {
-  const source = card as { payByRegion?: RegionalPay | null; trainingFeeUsd?: number | null; payAmountUsd?: unknown }
+export function cardForRegion<T extends { region?: unknown; payAmountUsd?: unknown; americanClient?: unknown }>(
+  card: T,
+  region: PayRegion,
+): T {
+  const source = card as {
+    payByRegion?: RegionalPay | null
+    trainingFeeUsd?: number | null
+    payAmountUsd?: unknown
+    americanClient?: unknown
+  }
   const feeRaw = Number(source.trainingFeeUsd ?? 0) || 0
   // The fee rule reads the *board's* rate, not the card's raw scalar: a legacy $55 card is shown (and
   // paid) at the African ceiling, so its fee must be capped like an African card's — it is the raw
   // scalar that made it look American-rated and let a $15 fee through.
   const payAmountUsd = boardPayForRegion(
-    { payAmountUsd: Number(source.payAmountUsd ?? 0) || 0, payByRegion: source.payByRegion },
+    {
+      payAmountUsd: Number(source.payAmountUsd ?? 0) || 0,
+      payByRegion: source.payByRegion,
+      // Passed through so the American rate travels with the card. Omitting it was what let the
+      // board re-cap a US client's $70 job to the $14 African ceiling and show "Access Americas Jobs"
+      // over $14 of work.
+      americanClient: source.americanClient,
+    },
     region,
   )
   return {

@@ -23,6 +23,7 @@
  */
 
 import { trainingFeeForRegion, type PayRegion } from '@/lib/pay-regions'
+import { AMERICAN_JOB_MIN_USD, isAmericanJob } from '@/lib/american-jobs'
 
 /** The order the price tiers are advertised in: cheapest first, the member's own region excluded. */
 export function priceTierOrder(own: PayRegion): PayRegion[] {
@@ -204,11 +205,18 @@ export function cardAccessBlurb(input: { kind: CardAccessKind; cardRegion: strin
  * exactly what they asked to see, and the labels have to say it: "access Americas jobs", not "open
  * this card", because the money buys American-region access, not a local card.
  */
-export const AMERICAS_RATE_FLOOR_USD = 46
+export const AMERICAS_RATE_FLOOR_USD = AMERICAN_JOB_MIN_USD
 
-export function isAmericasRated(card: { payAmountUsd?: unknown } | null | undefined): boolean {
-  const pay = Number(card?.payAmountUsd ?? 0) || 0
-  return pay >= AMERICAS_RATE_FLOOR_USD
+/**
+ * Whether this card is American work — an American client's job, at an American rate.
+ *
+ * The decision moved from "does it pay >= $46" to the card's own flag (`lib/american-jobs.ts`),
+ * because price is a pricing fact and the access wording is a statement about the client. Requiring
+ * both is what stops a $74 local card from being called American work and a flagged card from
+ * carrying the American wording over a local rate.
+ */
+export function isAmericasRated(card: { payAmountUsd?: unknown; americanClient?: unknown } | null | undefined): boolean {
+  return isAmericanJob(card as { americanClient?: unknown; payAmountUsd?: unknown } | null | undefined)
 }
 
 /**

@@ -391,8 +391,13 @@ export const adminApi = {
       changes: {
         id: string
         title: string
-        from: { payAmountUsd: number | null; trainingFeeUsd: number | null; hasRateTable: boolean }
-        to: { payAmountUsd: number; trainingFeeUsd: number; hasRateTable: boolean }
+        from: {
+          payAmountUsd: number | null
+          trainingFeeUsd: number | null
+          hasRateTable: boolean
+          americanClient: boolean
+        }
+        to: { payAmountUsd: number; trainingFeeUsd: number; hasRateTable: boolean; americanClient: boolean }
       }[]
     }>('/api/admin/jobs', { method: 'POST', body: { ...body, action: 'reprice' } }),
   setJobStatus: (body: { jobId: string; status: string }) => apiFetch<{ ok: boolean }>('/api/admin/jobs', { method: 'PATCH', body }),
@@ -669,6 +674,11 @@ export type AdminJobRow = {
   capacity: number
   slotsRemaining: number
   trainingRequired: boolean
+  /**
+   * A US client's job: American rate on every board, the $12 American access price, and the
+   * "Access Americas Jobs" label. Absent on local work.
+   */
+  americanClient?: boolean
   /** Per-job training price in USD, set by the admin (0 = falls back to the global fee). */
   trainingFeeUsd?: number
   /** Authored training sections the worker steps through on the training page. */

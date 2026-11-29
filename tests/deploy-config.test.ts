@@ -117,8 +117,10 @@ test('the Africa board does not put every card on the $14 ceiling', async () => 
   const board = buildRegionalCatalogue([...seedJobs(), ...seedRegionalJobs(), ...listingCards()], {
     region: 'Africa',
     source: 'header',
-  }).jobs as { payAmountUsd: number; payByRegion?: unknown }[]
-  const plain = board.filter((card) => !card.payByRegion)
+  }).jobs as { payAmountUsd: number; payByRegion?: unknown; americanClient?: unknown }[]
+  // The African band is about African work. American jobs are a separate set at American rates and
+  // are checked on their own (they must never be spread into this band — see listing-cards.test.ts).
+  const plain = board.filter((card) => !card.payByRegion && card.americanClient !== true)
 
   // The complaint: 44 different cards all showed $14. Now they spread across the band.
   const atCeiling = plain.filter((card) => card.payAmountUsd === 14).length
@@ -190,7 +192,11 @@ test('re-pricing a card writes prices and nothing an operator edited', async () 
   const plan = planReprice(original, stale, 'owner@afterworks.test')
   assert.equal(plan.unchanged, false)
   const payload = plan.payload!
+  // `americanClient` is part of a re-price by design: the access logic follows the marker, so a card
+  // moved into the American catalogue has to carry it. Everything an operator writes by hand —
+  // title, brief, capacity, region — is still absent.
   assert.deepEqual(Object.keys(payload).sort(), [
+    'americanClient',
     'payAmountUsd',
     'trainingFeeUsd',
     'trainingRequired',
@@ -204,7 +210,11 @@ test('re-pricing a card writes prices and nothing an operator edited', async () 
   assert.equal('capacity' in payload, false)
 
   // A card already at its catalogue price is not written at all, so the button is safe to re-run.
-  const clean = planReprice(original, { payAmountUsd: original.payAmountUsd, trainingFeeUsd: 12 }, 'owner@afterworks.test')
+  const clean = planReprice(
+    original,
+    { payAmountUsd: original.payAmountUsd, trainingFeeUsd: 12, americanClient: original.americanClient === true },
+    'owner@afterworks.test',
+  )
   assert.equal(clean.unchanged, true)
   assert.equal(clean.payload, undefined)
 

@@ -24,6 +24,7 @@
  */
 
 import { getCountry, isKnownCountry } from '@/lib/countries'
+import { AMERICAN_JOB_MIN_USD, isAmericanClientFlag } from '@/lib/american-jobs'
 
 export const PAY_REGIONS = ['Africa', 'Americas', 'Europe', 'Asia'] as const
 
@@ -237,11 +238,17 @@ export function isAmericasRatedRate(payUsd: unknown): boolean {
 }
 
 export function payForRegion(
-  card: { payAmountUsd: number; payByRegion?: RegionalPay | null },
+  card: { payAmountUsd: number; payByRegion?: RegionalPay | null; americanClient?: unknown },
   region: PayRegion,
 ): number {
   const table = card.payByRegion
   const scalar = Number(card.payAmountUsd ?? 0) || 0
+  // A job offered in America pays the American rate wherever the member is standing. This is the
+  // order the access logic and the money must agree on: "Access Americas Jobs" on a card that then
+  // paid the African ceiling was the whole complaint, and the card's own flag now settles it.
+  if (!table && isAmericanClientFlag(card.americanClient)) {
+    return round2(Math.max(scalar, AMERICAN_JOB_MIN_USD))
+  }
   if (table) {
     const regional = Number(table[region] ?? NaN)
     if (Number.isFinite(regional) && regional > 0) return round2(regional)
@@ -255,7 +262,7 @@ export function payForRegion(
 
 /** A card's pay **as the board shows it**: the same rule the payout uses, never the raw scalar. */
 export function boardPayForRegion(
-  card: { payAmountUsd: number; payByRegion?: RegionalPay | null },
+  card: { payAmountUsd: number; payByRegion?: RegionalPay | null; americanClient?: unknown },
   region: PayRegion,
 ): number {
   return payForRegion(card, region)

@@ -1,8 +1,21 @@
 # AfterWorks Deployment Guide
 
-> **Current production target: Render.** `render.yaml` in the repository root is the whole
-> deployment — service type, build and start commands, health check, region and the non-secret
-> environment. Point Render at this repo and it deploys `main` on every push.
+> **Current production target: Render, on the free instance type.** `render.yaml` in the repository
+> root is the whole deployment — service type, build and start commands, health check, region and the
+> non-secret environment. Point Render at this repo and it deploys `main` on every push. **No payment
+> is required to deploy.**
+>
+> What the free instance type means in practice:
+>
+> - It **sleeps after 15 minutes without traffic** and takes about a minute to wake on the next
+>   request. The first visitor after a quiet spell sees a spinner, not an error, and the health check
+>   is warm again once it answers.
+> - 512 MB RAM / 0.1 CPU, one instance, no persistent disk. The app keeps nothing on disk — Firestore
+>   holds all state — so a restart loses nothing.
+> - 750 instance hours a month, which one service cannot exceed.
+>
+> Move to `plan: starter` ($7/mo) when the cold start costs more than it saves. It is a one-word
+> change in `render.yaml`.
 >
 > ```
 > build  npm ci --include=dev && npm run build     (NEXT_OUTPUT_STANDALONE=1)

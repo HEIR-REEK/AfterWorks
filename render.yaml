@@ -8,7 +8,13 @@ services:
   - type: web
     name: afterworks
     runtime: node
-    plan: starter
+    # The free instance type ($0). It is a real web service, with three things to know:
+    #   • it sleeps after 15 minutes without traffic and takes ~1 minute to wake on the next request
+    #   • 512 MB RAM / 0.1 CPU, one instance, no persistent disk (the app is stateless — Firestore
+    #     holds everything — so only the cold start is felt)
+    #   • 750 instance hours a month, which one service cannot exceed
+    # Move to `starter` ($7/mo) only when the cold start starts costing more than it saves.
+    plan: free
     region: frankfurt
     branch: main
     autoDeploy: true
@@ -17,7 +23,6 @@ services:
     healthCheckPath: /api/health
     # The health check is honest — it reports degraded when Firestore or the client config is
     # missing — so a deploy is only accepted once the app can actually serve members.
-    maxShutdownDelaySeconds: 30
     envVars:
       # `next build` needs this to emit `.next/standalone`; `start:render` runs that server.
       - key: NEXT_OUTPUT_STANDALONE

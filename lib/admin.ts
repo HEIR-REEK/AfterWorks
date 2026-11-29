@@ -377,6 +377,24 @@ export const adminApi = {
   saveJob: (body: Record<string, unknown>) => apiFetch<{ ok: boolean; id: string }>('/api/admin/jobs', { method: 'PUT', body }),
   importStarterJobs: (body?: { ids?: string[]; overwrite?: boolean }) =>
     apiFetch<{ ok: boolean; created: number; updated: number; skipped: number; ids: string[] }>('/api/admin/jobs', { method: 'POST', body }),
+  /**
+   * Bring every published card's price and access fee up to date, leaving hand-edited content alone.
+   *
+   * The full import cannot do this: the 46 original cards are deliberately outside its batch, and an
+   * overwrite would replace an operator's edited title or brief along with the price.
+   */
+  repriceCatalogue: (body?: { ids?: string[]; dryRun?: boolean }) =>
+    apiFetch<{
+      ok: boolean
+      dryRun: boolean
+      written: number
+      changes: {
+        id: string
+        title: string
+        from: { payAmountUsd: number | null; trainingFeeUsd: number | null; hasRateTable: boolean }
+        to: { payAmountUsd: number; trainingFeeUsd: number; hasRateTable: boolean }
+      }[]
+    }>('/api/admin/jobs', { method: 'POST', body: { ...body, action: 'reprice' } }),
   setJobStatus: (body: { jobId: string; status: string }) => apiFetch<{ ok: boolean }>('/api/admin/jobs', { method: 'PATCH', body }),
   deleteJob: (jobId: string) => apiFetch<{ ok: boolean }>('/api/admin/jobs', { method: 'DELETE', query: { jobId } }),
   /** Imported third-party adverts (Adzuna) — a separate feed, never part of the paid catalogue. */

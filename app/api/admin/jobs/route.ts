@@ -223,6 +223,36 @@ export async function POST(req: NextRequest) {
 
   const ids = Array.isArray(body.ids) ? body.ids.map((id) => String(id)) : undefined
   const overwrite = body.overwrite === true
+  // `action: 'reprice'` is the narrow sibling of a full import: it brings every published card's
+  // price and access fee up to date and leaves an operator's edited title, brief and capacity alone.
+  // Needed because the 46 original cards are deliberately not in the import batch, and a full
+  // re-import would overwrite hand-curated content along with the price.
+  const action = String(body.action ?? 'import')
+
+  if (action === 'reprice') {
+    try {
+      const { repricePublishedCards } = await import('@/lib/job-seed')
+      const dryRun = body.dryRun === true
+      const result = await repricePublishedCards({ ids, dryRun, actorEmail: guard.value.email })
+      await audit({
+        action: dryRun ? 'JOB_CATALOGUE_REPRICE_PREVIEWED' : 'JOB_CATALOGUE_REPRICED',
+        actorEmail: guard.value.email,
+        details: { written: result.written, changed: result.changes.length, ids: result.changes.map((c) => c.id) },
+        req,
+      })
+      if (!dryRun) {
+        const { clearPublicJobsCache } = await import('@/lib/public-jobs-server')
+        clearPublicJobsCache()
+      }
+      return json({ ok: true, dryRun, written: result.written, changes: result.changes })
+    } catch (err) {
+      if (err instanceof Error && err.name === 'StarterImportError') {
+        const code = (err as Error & { code?: string }).code ?? 'reprice_failed'
+        return fail(code === 'storage_unavailable' ? 503 : 400, err.message, { code })
+      }
+      return routeError('admin/jobs:POST', err)
+    }
+  }
 
   try {
     const { importStarterJobs } = await import('@/lib/job-seed')

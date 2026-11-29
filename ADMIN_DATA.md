@@ -128,6 +128,22 @@ imported card carries its training briefing and a per-card training price where 
 an empty authored-assessment list means the full built-in category bank is used, so no imported card
 can arrive without an assessment.
 
+That import deliberately never touches the 46 original hand-authored cards, so their prices and
+access fees stay wherever they were last set. To bring them up to the catalogue without overwriting
+anything an operator curated, use the sibling step — it rewrites **prices only** (pay, access fee,
+whether training is required, and the per-region table where the catalogue defines one) and leaves
+titles, briefs, capacity and regions alone:
+
+```bash
+npm run reprice:catalogue -- --dry-run    # list the cards that drifted, with before/after
+npm run reprice:catalogue                 # write them
+npm run reprice:catalogue -- --ids job-audio-sw,job-research
+```
+
+In the console it is **Re-price live cards** beside the import button: the first click previews the
+list and writes nothing, the second writes it. Editing a card by hand does not disturb its price
+table — a save that does not touch the rate table keeps the stored one.
+
 ### External jobs (Adzuna)
 
 `/admin/jobs/external` imports a third-party listing feed. It is deliberately **not** part of the

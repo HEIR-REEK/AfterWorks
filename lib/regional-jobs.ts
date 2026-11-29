@@ -171,6 +171,52 @@ const PREMIUM_AMERICAS_RATE: Record<JobRegion, RegionPay> = {
 export const PREMIUM_ACCESS_FEE_USD = 12
 
 /**
+ * Which American client offers each of the six cards, per board.
+ *
+ * The cards are all jobs offered in America, so a title may never name the board's own region — that
+ * is what made "Transcribe African customer support calls" read as African work that charges money.
+ * Naming the *client* instead keeps the four boards distinct (four different US companies, not one
+ * title copied four times) while every title still says plainly whose job it is.
+ */
+const AMERICAN_CLIENTS: Record<
+  JobRegion,
+  { data: string; review: string; research: string; transcription: string; labels: string; translation: string }
+> = {
+  Africa: {
+    data: 'accounting firm',
+    review: 'marketplace',
+    research: 'consumer brand',
+    transcription: 'telecom client',
+    labels: 'retailer',
+    translation: 'software client',
+  },
+  Americas: {
+    data: 'health insurer',
+    review: 'streaming platform',
+    research: 'home-goods brand',
+    transcription: 'logistics firm',
+    labels: 'grocery chain',
+    translation: 'bank',
+  },
+  Europe: {
+    data: 'payroll provider',
+    review: 'travel marketplace',
+    research: 'footwear brand',
+    transcription: 'airline',
+    labels: 'pharmacy chain',
+    translation: 'fintech',
+  },
+  Asia: {
+    data: 'software vendor',
+    review: 'social platform',
+    research: 'electronics brand',
+    transcription: 'games studio',
+    labels: 'wholesaler',
+    translation: 'insurer',
+  },
+}
+
+/**
  * The same American rate in every region, stated as an explicit table.
  *
  * A premium card must NOT be a legacy scalar: the region rule caps a scalar at the board's ceiling, so
@@ -203,11 +249,11 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
   return [
     {
       id: regionalJobId(region, 'invoice-entry'),
-      title: `Enter ${JOB_REGION_LABELS[region]} supplier invoices for a US finance client`,
+      title: `Enter supplier invoices for a US ${AMERICAN_CLIENTS[region].data}`,
       category: 'Data Entry',
       region,
       description:
-        `A US accounting firm is onboarding suppliers that trade in ${JOB_REGION_LABELS[region]}, and the client is American. A monthly batch of scanned invoices is entered into that firm's fixed accounts template. The scans carry ${MARKET_DETAIL[region].money}; some are skewed, a few carry handwritten corrections, and two are deliberately the same invoice filed twice.`,
+        `A US ${AMERICAN_CLIENTS[region].data} is onboarding suppliers that trade in ${JOB_REGION_LABELS[region]}. A monthly batch of scanned invoices is entered into that firm's fixed accounts template. The scans carry ${MARKET_DETAIL[region].money}; some are skewed, a few carry handwritten corrections, and two are deliberately the same invoice filed twice.`,
       responsibilities: [
         'Enter 60 invoices into the provided template, one row each',
         'Convert every date to ISO 8601 and every amount to two decimals',
@@ -235,11 +281,11 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'content-review'),
-      title: `Review ${JOB_REGION_LABELS[region]} listings for a US marketplace`,
+      title: `Review marketplace listings for a US ${AMERICAN_CLIENTS[region].review}`,
       category: 'Content Review',
       region,
       description:
-        `An American marketplace is expanding into ${JOB_REGION_LABELS[region]} and the client is US-based. Review a queue of its product listings against the policy that market runs on — ${MARKET_DETAIL[region].reviewPolicy}. Mark breaches, leave the rest alone, and record a one-line reason for every removal.`,
+        `A US ${AMERICAN_CLIENTS[region].review} is expanding into ${JOB_REGION_LABELS[region]}. Review a queue of its product listings against the policy that market runs on — ${MARKET_DETAIL[region].reviewPolicy}. Mark breaches, leave the rest alone, and record a one-line reason for every removal.`,
       responsibilities: [
         'Review 120 listings against a nine-rule policy sheet',
         'Tag breaches by rule number, not by opinion',
@@ -267,11 +313,11 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'market-research'),
-      title: `Compile a ${JOB_REGION_LABELS[region]} price sheet for a US client`,
+      title: `Compile a price sheet for a US ${AMERICAN_CLIENTS[region].research}`,
       category: 'Research',
       region,
       description:
-        `An American consumer-goods client is launching in ${JOB_REGION_LABELS[region]}. Build its price comparison: twenty named retailers, four products each, with the shelf price, the promo price and the date you checked — the comparison has to survive ${MARKET_DETAIL[region].shelf}, which is what makes this market its own job.`,
+        `A US ${AMERICAN_CLIENTS[region].research} is launching in ${JOB_REGION_LABELS[region]}. Build its price comparison: twenty named retailers, four products each, with the shelf price, the promo price and the date you checked — the comparison has to survive ${MARKET_DETAIL[region].shelf}, which is what makes this market its own job.`,
       responsibilities: [
         'Record 80 price points in the supplied sheet',
         'Note promo conditions (minimum spend, membership, dates) in the notes column',
@@ -299,10 +345,10 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'call-transcription'),
-      title: `Transcribe ${JOB_REGION_LABELS[region]} support calls for a US telecom client`,
+      title: `Transcribe support calls for a US ${AMERICAN_CLIENTS[region].transcription}`,
       category: 'Transcription',
       region,
-      description: `A US telecom client runs a support centre in ${JOB_REGION_LABELS[region]}. Ten recorded calls, transcribed with speaker turns, timestamps every thirty seconds and verbatim amounts. The audio is real: background noise, overlapping speakers and numbers spoken aloud.`,
+      description: `A US ${AMERICAN_CLIENTS[region].transcription} runs a support centre in ${JOB_REGION_LABELS[region]}. Ten recorded calls, transcribed with speaker turns, timestamps every thirty seconds and verbatim amounts. The audio is real: background noise, overlapping speakers and numbers spoken aloud.`,
       responsibilities: [
         'Transcribe 10 calls, speaker-labelled, timestamps every 30 seconds',
         'Write amounts and phone numbers exactly as spoken, then as digits in the notes column',
@@ -330,10 +376,10 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'shelf-labels'),
-      title: `Label ${JOB_REGION_LABELS[region]} shelf photos for a US retailer`,
+      title: `Label shelf photos for a US ${AMERICAN_CLIENTS[region].labels}`,
       category: 'Image Labeling',
       region,
-      description: `A US retailer audits the planograms of its ${JOB_REGION_LABELS[region]} stores. Draw a box around every price tag and product face in 400 shelf photographs, then classify each tag as matching the product above it. Two reviewers grade the same photos, and a disagreement is re-checked before it is paid.`,
+      description: `A US ${AMERICAN_CLIENTS[region].labels} audits the planograms of its ${JOB_REGION_LABELS[region]} stores. Draw a box around every price tag and product face in 400 shelf photographs, then classify each tag as matching the product above it. Two reviewers grade the same photos, and a disagreement is re-checked before it is paid.`,
       responsibilities: [
         'Box every price tag and product face in 400 photos',
         'Mark each tag as matching, mismatched or unreadable against the product above it',
@@ -361,10 +407,10 @@ function cardsForRegion(region: JobRegion, pay: RegionPay): Job[] {
     },
     {
       id: regionalJobId(region, 'support-translation'),
-      title: `Translate ${JOB_REGION_LABELS[region]} replies for a US software client`,
+      title: `Translate support replies for a US ${AMERICAN_CLIENTS[region].translation}`,
       category: 'Translation',
       region,
-      description: `A US software client serves customers in ${JOB_REGION_LABELS[region]}. Translate 150 of its support replies between ${MARKET_DETAIL[region].pair}. Every reply carries a refund amount, a delivery date or a policy sentence, and all three have to survive translation exactly.`,
+      description: `A US ${AMERICAN_CLIENTS[region].translation} serves customers in ${JOB_REGION_LABELS[region]}. Translate 150 of its support replies between ${MARKET_DETAIL[region].pair}. Every reply carries a refund amount, a delivery date or a policy sentence, and all three have to survive translation exactly.`,
       responsibilities: [
         'Translate 150 replies, keeping amounts, dates and policy wording exact',
         'Flag any reply whose meaning depends on a local term with no clean equivalent',

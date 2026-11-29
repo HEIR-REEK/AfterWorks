@@ -91,3 +91,28 @@ export function americanJobProblem(card: AmericanJobFields & { id?: string }): s
   }
   return null
 }
+
+/**
+ * Whether the stored card is safe to sell as it stands.
+ *
+ * The live board showed "$11.76 — American job, pay $12.00 to access": a $12 payment for under $12 of
+ * work. That state is not a wording problem, it is a card whose stored price contradicts its stored
+ * access fee, and no amount of copy fixes it — it needs the catalogue written over it.
+ *
+ * The board cannot rewrite Firestore, so it does the next honest thing: a card in that state asks
+ * for a refresh instead of a payment. `cardAccessKind()` returns `refresh` for it, no checkout is
+ * offered, and the operator sees the list in the console.
+ */
+export function needsCatalogueRefresh(card: {
+  americanClient?: unknown
+  payAmountUsd?: unknown
+  trainingFeeUsd?: unknown
+} | null | undefined): boolean {
+  if (!card) return false
+  if (!isAmericanClientFlag(card.americanClient)) return false
+  const pay = Number(card.payAmountUsd ?? 0) || 0
+  const fee = Number(card.trainingFeeUsd ?? 0) || 0
+  // A card whose own marker says American work but whose price is below the American floor cannot be
+  // sold: the member would pay the access price for less than it buys.
+  return fee > 0 && pay < AMERICAN_JOB_MIN_USD
+}

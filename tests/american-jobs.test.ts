@@ -8,6 +8,7 @@ import {
   AMERICAN_JOB_MIN_USD,
   americanJobProblem,
   isAmericanJob,
+  needsCatalogueRefresh,
 } from '@/lib/american-jobs'
 import { seedJobs } from '@/lib/afterworks-data'
 import { seedRegionalJobs } from '@/lib/regional-jobs'
@@ -17,7 +18,7 @@ import { cardAccessKind, cardAccessLabel, isAmericasRated, paidCardExplanation }
 import { payForRegion } from '@/lib/pay-regions'
 import { normaliseJobRecord } from '@/lib/job-catalogue'
 import { sanitizeJob } from '@/lib/firestore-admin'
-import { planReprice, starterJobInput } from '@/lib/job-seed'
+import { planReauthor, planReprice, reauthorPublishedCards, starterJobInput } from '@/lib/job-seed'
 
 /**
  * The platform's rule: a card that carries the "Access Americas Jobs" logic is **a job offered in
@@ -322,4 +323,105 @@ test('no member-facing payment copy calls the access payment training', () => {
   // And the actions a paid surface offers use the shared wording.
   const priceAccess = readFileSync('lib/price-access.ts', 'utf8')
   assert.match(priceAccess, /CARD_ACCESS_ACTION = 'Access other regions'/)
+})
+
+// ─── The stale document: why the board still read "African" ───────────────────
+
+test('a card marked American whose stored price is below the American floor is not for sale', () => {
+  // The live board showed "$11.76 — American job, pay $12.00 to access": a $12 payment for under $12
+  // of work. No copy change fixes that; it needs the catalogue written over it. So the card asks for
+  // a refresh instead of a payment, and no checkout is offered.
+  const stale = { payAmountUsd: 11.76, trainingFeeUsd: 12, americanClient: true }
+  assert.equal(needsCatalogueRefresh(stale), true)
+  assert.equal(cardAccessKind({ card: stale, ownRegion: 'Africa' }), 'refresh')
+
+  const label = cardAccessLabel({ kind: 'refresh', feeUsd: 12, cardRegion: 'Africa', americasRated: true, open: false })
+  assert.match(label.badge, /Being re-priced/)
+  assert.equal(label.button, 'Not available yet')
+  assert.doesNotMatch(label.button, /Access Americas Jobs/, 'nothing is offered for sale on a stale card')
+
+  // A card at its American price is sold normally.
+  assert.equal(needsCatalogueRefresh({ payAmountUsd: 56, trainingFeeUsd: 12, americanClient: true }), false)
+  assert.equal(cardAccessKind({ card: { payAmountUsd: 56, trainingFeeUsd: 12, americanClient: true }, ownRegion: 'Africa' }), 'card')
+  // A free card is untouched by any of this.
+  assert.equal(needsCatalogueRefresh({ payAmountUsd: 8, trainingFeeUsd: 0 }), false)
+})
+
+test('a US-client title never names the board it is shown on', () => {
+  // "Transcribe African customer support calls" under an "American job" badge is the confusion the
+  // platform reported twice. The queue may be in Africa; the title names the client, not the region.
+  const boards = ['Africa', 'Americas', 'Europe', 'Asia'] as const
+  for (const region of boards) {
+    for (const card of seedRegionalJobs().filter((c) => c.region === region)) {
+      assert.doesNotMatch(
+        card.title,
+        /African|European|Asian|Americas /,
+        `${region}/${card.id} names the board in its title: ${card.title}`,
+      )
+      assert.match(card.title, /\bUS\b/, `${region}/${card.id} does not name its American client`)
+    }
+  }
+  // And the four boards are still four different sets of clients, not one title copied four times.
+  const titles = boards.map((region) =>
+    seedRegionalJobs()
+      .filter((c) => c.region === region)
+      .map((c) => c.title)
+      .sort()
+      .join('|'),
+  )
+  assert.equal(new Set(titles).size, 4, 'the four boards must not carry identical titles')
+})
+
+test('a re-author writes copy, course and price — and never what the operator owns', async () => {
+  // The gap this closes: the importer skips existing ids and the re-price never touches copy, so a
+  // stale title could only be fixed by hand, card by card, in a console that cannot be scripted.
+  const card = seedRegionalJobs().find((c) => c.id === 'job-africa-call-transcription')!
+  const stale = {
+    title: 'Transcribe African customer support calls',
+    description: 'Ten recorded support calls from a African call centre…',
+    payAmountUsd: 11.76,
+    trainingFeeUsd: 12,
+    trainingRequired: true,
+    americanClient: true,
+    capacity: 40,
+    slotsRemaining: 7,
+    status: 'paused',
+    region: 'Africa',
+    closesAt: '2026-12-20T00:00:00.000Z',
+  }
+  const plan = planReauthor(card, stale, { content: true, actorEmail: 'owner@x' })
+  assert.equal(plan.unchanged, false)
+  const payload = plan.payload!
+  assert.equal(payload.title, card.title)
+  assert.equal(payload.payAmountUsd, card.payAmountUsd)
+  for (const owned of ['capacity', 'slotsRemaining', 'status', 'region', 'closesAt']) {
+    assert.equal(owned in payload, false, `a re-author must not rewrite ${owned}`)
+  }
+  // The course and the assessment travel with the card: a rewritten card keeps a full assessment.
+  assert.ok(Array.isArray(payload.assessmentQuestions))
+  assert.equal(payload.updatedBy, 'owner@x')
+
+  // Prices only, for a caller that wants the commercial refresh without touching words.
+  const pricesOnly = planReauthor(card, stale, { content: false })
+  assert.equal('title' in (pricesOnly.payload ?? {}), false)
+  assert.equal(pricesOnly.payload?.payAmountUsd, card.payAmountUsd)
+
+  // Idempotent: a card that already matches is not written at all.
+  const current = planReauthor(card, starterJobInput(card) as unknown as Record<string, unknown>, { content: true })
+  assert.equal(current.unchanged, true)
+
+  // And it is still restricted to catalogue ids.
+  await assert.rejects(
+    () => reauthorPublishedCards({ ids: ['job-not-a-catalogue-card'], dryRun: true }),
+    (err: unknown) => (err as Error & { code?: string }).code === 'unknown_ids',
+  )
+})
+
+test('the console exposes the copy refresh, with a preview before it writes', () => {
+  const page = readFileSync('app/admin/jobs/page.tsx', 'utf8')
+  assert.match(page, /Refresh card copy/)
+  assert.match(page, /adminApi\.reauthorCatalogue\(\{ dryRun \}\)/)
+  const route = readFileSync('app/api/admin/jobs/route.ts', 'utf8')
+  assert.match(route, /action === 'reauthor'/)
+  assert.match(route, /JOB_CATALOGUE_REAUTHORED/)
 })

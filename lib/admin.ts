@@ -383,6 +383,24 @@ export const adminApi = {
    * The full import cannot do this: the 46 original cards are deliberately outside its batch, and an
    * overwrite would replace an operator's edited title or brief along with the price.
    */
+  /**
+   * Refresh the whole catalogue entry for published cards — copy, course, assessment, price.
+   *
+   * The re-price beside it deliberately never touches an operator's words. This one is for a change
+   * that *is* the words: the American-jobs rewrite, where a title had to stop naming the wrong region.
+   */
+  reauthorCatalogue: (body?: { ids?: string[]; dryRun?: boolean; content?: boolean }) =>
+    apiFetch<{
+      ok: boolean
+      dryRun: boolean
+      written: number
+      changes: {
+        id: string
+        fields: string[]
+        from: { title: string; payAmountUsd: number | null; trainingFeeUsd: number | null }
+        to: { title: string; payAmountUsd: number; trainingFeeUsd: number }
+      }[]
+    }>('/api/admin/jobs', { method: 'POST', body: { ...body, action: 'reauthor' } }),
   repriceCatalogue: (body?: { ids?: string[]; dryRun?: boolean }) =>
     apiFetch<{
       ok: boolean

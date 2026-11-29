@@ -650,7 +650,12 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
   const needsCardPayment = accessKind === 'card' && !isJobPaid(job.id)
   const needsUnlock = accessKind === 'region' && !unlockedPriceRegions.includes(cardRegion)
   const needsPayment = needsCardPayment || needsUnlock
-  const isPaid = !needsPayment
+  // A card the catalogue is about to re-price is neither paid nor open: `accessKind === 'refresh'`
+  // means the stored price contradicts the access fee, so selling it now would charge $12 for less
+  // than $12 of work. Nobody is charged, and the course stays shut until the card is refreshed —
+  // treating it as free would hand out work at a price the platform never agreed to.
+  const needsRefresh = accessKind === 'refresh'
+  const isPaid = !needsPayment && !needsRefresh
   // A card charge is sent as the card (`jobId` alone); a region charge names the region. Sending a
   // region for an own-board card was what made the checkout refuse to take the member's money.
   const checkoutRegion = needsUnlock ? cardRegion || ownRegion : ''
@@ -720,6 +725,18 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* ── A STALE CARD: the catalogue is about to rewrite its price ── */}
+        {needsRefresh && (
+          <div className="mt-8 rounded-xl border border-warning/40 bg-warning/10 p-5 text-sm leading-relaxed text-warning">
+            <p className="font-semibold">This card is being updated to its American rate.</p>
+            <p className="mt-1.5">
+              Its stored price and its access fee do not agree, so it cannot be opened right now — and
+              nothing will be charged for it. It reopens at the American price shortly; the board marks
+              it the same way.
+            </p>
           </div>
         )}
 

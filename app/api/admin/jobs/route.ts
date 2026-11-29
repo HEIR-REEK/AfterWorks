@@ -229,6 +229,41 @@ export async function POST(req: NextRequest) {
   // re-import would overwrite hand-curated content along with the price.
   const action = String(body.action ?? 'import')
 
+  // `action: 'reauthor'` is the full catalogue refresh: copy, course, assessment, price and client
+  // marker. The re-price beside it is the narrow version that never touches an operator's words;
+  // this one exists because the American-jobs change moved the copy as well as the price, and until
+  // it existed a stale title could only be corrected by hand, card by card.
+  if (action === 'reauthor') {
+    try {
+      const { reauthorPublishedCards } = await import('@/lib/job-seed')
+      const dryRun = body.dryRun === true
+      const content = body.content !== false
+      const result = await reauthorPublishedCards({ ids, dryRun, content, actorEmail: guard.value.email })
+      await audit({
+        action: dryRun ? 'JOB_CATALOGUE_REAUTHOR_PREVIEWED' : 'JOB_CATALOGUE_REAUTHORED',
+        actorEmail: guard.value.email,
+        details: {
+          written: result.written,
+          changed: result.changes.length,
+          content,
+          ids: result.changes.map((c) => c.id),
+        },
+        req,
+      })
+      if (!dryRun) {
+        const { clearPublicJobsCache } = await import('@/lib/public-jobs-server')
+        clearPublicJobsCache()
+      }
+      return json({ ok: true, dryRun, written: result.written, changes: result.changes })
+    } catch (err) {
+      if (err instanceof Error && err.name === 'StarterImportError') {
+        const code = (err as Error & { code?: string }).code ?? 'reauthor_failed'
+        return fail(code === 'storage_unavailable' ? 503 : 400, err.message, { code })
+      }
+      return routeError('admin/jobs:POST', err)
+    }
+  }
+
   if (action === 'reprice') {
     try {
       const { repricePublishedCards } = await import('@/lib/job-seed')

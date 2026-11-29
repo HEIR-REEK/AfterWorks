@@ -199,6 +199,17 @@ export default function AdminJobsPage() {
   const [confirmDelete, setConfirmDelete] = useState<AdminJobRow | null>(null)
   const [confirmImport, setConfirmImport] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [confirmReauthor, setConfirmReauthor] = useState(false)
+  const [reauthoring, setReauthoring] = useState(false)
+  const [reauthorPreview, setReauthorPreview] = useState<
+    | {
+        id: string
+        fields: string[]
+        from: { title: string; payAmountUsd: number | null }
+        to: { title: string; payAmountUsd: number }
+      }[]
+    | null
+  >(null)
   const [confirmReprice, setConfirmReprice] = useState(false)
   const [repricing, setRepricing] = useState(false)
   const [repricePreview, setRepricePreview] = useState<
@@ -603,6 +614,20 @@ export default function AdminJobsPage() {
               >
                 <RefreshCw className="size-3.5" />
                 Re-price live cards
+              </Button>
+            )}
+            {isOwner && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                onClick={() => {
+                  setReauthorPreview(null)
+                  setConfirmReauthor(true)
+                }}
+              >
+                <RefreshCw className="size-3.5" />
+                Refresh card copy
               </Button>
             )}
             {isOwner && (
@@ -1417,6 +1442,74 @@ export default function AdminJobsPage() {
       )}
 
       <ReasonDialog
+        open={confirmReauthor}
+        title={reauthorPreview ? 'Write this copy to the live cards?' : 'Refresh the live card copy?'}
+        description={
+          reauthorPreview ? (
+            <div className="space-y-1.5">
+              <p>
+                {reauthorPreview.length === 0
+                  ? 'Nothing to change — every live card already matches the catalogue.'
+                  : `${reauthorPreview.length} card${reauthorPreview.length === 1 ? '' : 's'} will be rewritten. Capacity, slots, status, region and closing dates are not touched.`}
+              </p>
+              {reauthorPreview.length > 0 && (
+                <ul className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-border/70 bg-background/60 p-2 text-[11px]">
+                  {reauthorPreview.slice(0, 60).map((change) => (
+                    <li key={change.id} className="border-b border-border/40 pb-1.5 last:border-0 last:pb-0">
+                      <p className="truncate text-muted-foreground line-through">{change.from.title}</p>
+                      <p className="truncate font-medium text-foreground">{change.to.title}</p>
+                      <p className="font-mono text-muted-foreground tabular">
+                        {formatUsd(change.from.payAmountUsd ?? 0)} → {formatUsd(change.to.payAmountUsd)} ·{' '}
+                        {change.fields.length} field{change.fields.length === 1 ? '' : 's'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            'Rewrites every live card from the catalogue: its title, brief, course, assessment, price and American-client marker. This is what corrects a card that still reads as the old wording — the re-price cannot, because it never touches copy. Capacity, slots, status, region and closing dates are left alone. Nothing is written until you see the list.'
+          )
+        }
+        confirmLabel={
+          reauthorPreview ? `Write ${reauthorPreview.length} card${reauthorPreview.length === 1 ? '' : 's'}` : 'Preview the changes'
+        }
+        tone="default"
+        requireReason={false}
+        busy={reauthoring}
+        confirmDisabled={reauthorPreview !== null && reauthorPreview.length === 0}
+        onCancel={() => {
+          setConfirmReauthor(false)
+          setReauthorPreview(null)
+        }}
+        onConfirm={async () => {
+          setReauthoring(true)
+          try {
+            const dryRun = reauthorPreview === null
+            const result = await adminApi.reauthorCatalogue({ dryRun })
+            if (dryRun) {
+              setReauthorPreview(result.changes)
+              push(
+                'success',
+                result.changes.length === 0
+                  ? 'Every live card already matches the catalogue.'
+                  : `${result.changes.length} card${result.changes.length === 1 ? '' : 's'} differ from the catalogue. Review the list, then write it.`,
+              )
+            } else {
+              push('success', `Refreshed ${result.written} card${result.written === 1 ? '' : 's'}. The board now reads the catalogue.`)
+              setConfirmReauthor(false)
+              setReauthorPreview(null)
+              await load()
+            }
+          } catch (err) {
+            push('error', err instanceof Error ? err.message : 'The cards could not be refreshed.')
+          } finally {
+            setReauthoring(false)
+          }
+        }}
+      />
+
+      <ReasonDialog
         open={confirmReprice}
         title={repricePreview ? 'Write these prices to the live cards?' : 'Re-price live cards?'}
         description={
@@ -1485,7 +1578,7 @@ export default function AdminJobsPage() {
       <ReasonDialog
         open={confirmImport}
         title="Publish the reviewed catalogue?"
-        description="Adds every reviewed card to the live jobs collection: the 2026 expansion, the assessment-only batch, and the regional batch — six cards on each of the four region boards, one in every category, each with its own briefing, assessment and training price. Ids that already exist are skipped; older and hand-authored cards are never touched. Use “Re-price live cards” to bring those originals up to date — it changes prices only."
+        description="Adds the reviewed cards to the live jobs collection and leaves existing cards alone — ids that already exist are skipped, so this is not what updates a card that is already there. To rewrite the cards you can already see, use “Refresh card copy”, which previews every change before it writes."
         confirmLabel="Import reviewed cards"
         tone="default"
         requireReason={false}

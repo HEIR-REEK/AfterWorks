@@ -542,6 +542,7 @@ export function seedJobs(): Job[] {
     // ── Transcription ────────────────────────────────────────────────────────
     {
       id: 'job-audio-sw',
+      region: 'Africa',
       title: 'Transcribe Swahili customer support calls',
       category: 'Transcription',
       description:
@@ -576,6 +577,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-medical-transcription',
+      region: 'Africa',
       title: 'Transcribe medical consultation recordings',
       category: 'Transcription',
       description:
@@ -617,6 +619,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-podcast-transcription',
+      region: 'Africa',
       title: 'Transcribe English podcast episodes',
       category: 'Transcription',
       description:
@@ -638,6 +641,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-legal-transcription',
+      region: 'Africa',
       title: 'Transcribe court proceeding recordings',
       category: 'Transcription',
       description:
@@ -675,6 +679,7 @@ export function seedJobs(): Job[] {
     // ── Image Labeling ───────────────────────────────────────────────────────
     {
       id: 'job-image-label',
+      region: 'Africa',
       title: 'Label street scene images for a mapping dataset',
       category: 'Image Labeling',
       description:
@@ -709,6 +714,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-xray-label',
+      region: 'Africa',
       title: 'Annotate chest X-ray regions for AI training',
       category: 'Image Labeling',
       description:
@@ -744,6 +750,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-food-label',
+      region: 'Africa',
       title: 'Classify food images by category',
       category: 'Image Labeling',
       description:
@@ -765,6 +772,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-satellite-label',
+      region: 'Africa',
       title: 'Identify land-use types in satellite imagery',
       category: 'Image Labeling',
       description:
@@ -802,6 +810,7 @@ export function seedJobs(): Job[] {
     // ── Data Entry ──────────────────────────────────────────────────────────
     {
       id: 'job-data-entry',
+      region: 'Africa',
       title: 'Digitize handwritten survey forms',
       category: 'Data Entry',
       description:
@@ -823,6 +832,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-receipt-entry',
+      region: 'Africa',
       title: 'Extract receipt data into a spreadsheet',
       category: 'Data Entry',
       description:
@@ -844,6 +854,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-property-data',
+      region: 'Africa',
       title: 'Enter property listing details from PDF brochures',
       category: 'Data Entry',
       description:
@@ -867,6 +878,7 @@ export function seedJobs(): Job[] {
     // ── Content Review ───────────────────────────────────────────────────────
     {
       id: 'job-content-review',
+      region: 'Africa',
       title: 'Review marketplace listings for policy violations',
       category: 'Content Review',
       description:
@@ -901,6 +913,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-social-review',
+      region: 'Africa',
       title: 'Moderate social media comments for a news platform',
       category: 'Content Review',
       description:
@@ -936,6 +949,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-ad-review',
+      region: 'Africa',
       title: 'Review ad creatives for brand safety',
       category: 'Content Review',
       description:
@@ -959,6 +973,7 @@ export function seedJobs(): Job[] {
     // ── Translation ──────────────────────────────────────────────────────────
     {
       id: 'job-translation',
+      region: 'Africa',
       title: 'Translate short product descriptions EN → Swahili',
       category: 'Translation',
       description:
@@ -980,6 +995,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-legal-translation',
+      region: 'Africa',
       title: 'Translate legal contracts EN → Swahili',
       category: 'Translation',
       description:
@@ -1015,6 +1031,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-ui-translation',
+      region: 'Africa',
       title: 'Translate mobile app UI strings EN → Kikuyu',
       category: 'Translation',
       description:
@@ -1038,6 +1055,7 @@ export function seedJobs(): Job[] {
     // ── Research ─────────────────────────────────────────────────────────────
     {
       id: 'job-research',
+      region: 'Africa',
       title: 'Verify business contact details from public sources',
       category: 'Research',
       description:
@@ -1059,6 +1077,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-competitor-research',
+      region: 'Africa',
       title: 'Compile competitor pricing data from e-commerce sites',
       category: 'Research',
       description:
@@ -1080,6 +1099,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-sentiment-research',
+      region: 'Africa',
       title: 'Rate customer reviews for sentiment and topic',
       category: 'Research',
       description:
@@ -1116,6 +1136,7 @@ export function seedJobs(): Job[] {
     // ── Additional high-value training jobs ──────────────────────────────────
     {
       id: 'job-finance-data-review',
+      region: 'Africa',
       title: 'Validate financial statements for AI training dataset',
       category: 'Data Entry',
       description:
@@ -1151,6 +1172,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-audio-en-dialect',
+      region: 'Africa',
       title: 'Transcribe English spoken in East African dialects',
       category: 'Transcription',
       description:
@@ -1172,6 +1194,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-drone-image-label',
+      region: 'Africa',
       title: 'Annotate drone footage for agricultural AI',
       category: 'Image Labeling',
       description:
@@ -1209,6 +1232,7 @@ export function seedJobs(): Job[] {
     // ── Catalogue expansion · 2026 ───────────────────────────────────────────
     {
       id: 'job-swahili-radio-interviews',
+      region: 'Africa',
       title: 'Transcribe Swahili radio interviews for a media archive',
       category: 'Transcription',
       description:
@@ -1249,6 +1273,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-focus-group-transcription',
+      region: 'Africa',
       title: 'Transcribe market-research focus groups with overlapping speech',
       category: 'Transcription',
       description:
@@ -1285,6 +1310,7 @@ export function seedJobs(): Job[] {
 
     {
       id: 'job-construction-ppe-label',
+      region: 'Africa',
       title: 'Label construction-site photos for PPE and hazard detection',
       category: 'Image Labeling',
       description:
@@ -1320,6 +1346,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-retail-shelf-label',
+      region: 'Africa',
       title: 'Annotate retail shelf images for stock detection',
       category: 'Image Labeling',
       description:
@@ -1343,6 +1370,7 @@ export function seedJobs(): Job[] {
 
     {
       id: 'job-supplier-invoice-entry',
+      region: 'Africa',
       title: 'Key supplier invoices into an accounts template',
       category: 'Data Entry',
       description:
@@ -1365,6 +1393,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-clinic-intake-entry',
+      region: 'Africa',
       title: 'Digitise clinic intake forms under a confidentiality brief',
       category: 'Data Entry',
       description:
@@ -1401,6 +1430,7 @@ export function seedJobs(): Job[] {
 
     {
       id: 'job-marketplace-photo-review',
+      region: 'Africa',
       title: 'Review marketplace photos for prohibited and misleading items',
       category: 'Content Review',
       description:
@@ -1423,6 +1453,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-reported-comments-triage',
+      region: 'Africa',
       title: 'Triage reported comments for a community platform',
       category: 'Content Review',
       description:
@@ -1459,6 +1490,7 @@ export function seedJobs(): Job[] {
 
     {
       id: 'job-maternal-health-leaflets',
+      region: 'Africa',
       title: 'Translate maternal-health leaflets EN → Swahili',
       category: 'Translation',
       description:
@@ -1481,6 +1513,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-kikuyu-training-subtitles',
+      region: 'Africa',
       title: 'Create Kikuyu subtitles for short training videos',
       category: 'Translation',
       description:
@@ -1517,6 +1550,7 @@ export function seedJobs(): Job[] {
 
     {
       id: 'job-sacco-branch-verification',
+      region: 'Africa',
       title: 'Verify SACCO branch contacts from official sources',
       category: 'Research',
       description:
@@ -1539,6 +1573,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-grant-deadline-research',
+      region: 'Africa',
       title: 'Compile verified grant deadlines for small NGOs',
       category: 'Research',
       description:
@@ -1578,6 +1613,7 @@ export function seedJobs(): Job[] {
     // member nothing to start on until they can pay.
     {
       id: 'job-ai-description-check',
+      region: 'Africa',
       title: 'Check AI-written product descriptions against source specs',
       category: 'Content Review',
       description:
@@ -1600,6 +1636,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-recipe-policy-screen',
+      region: 'Africa',
       title: 'Screen submitted recipes for copied text and policy breaches',
       category: 'Content Review',
       description:
@@ -1622,6 +1659,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-drone-crop-tag',
+      region: 'Africa',
       title: 'Tag crop types in drone field photos',
       category: 'Image Labeling',
       description:
@@ -1644,6 +1682,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-packaging-defect-label',
+      region: 'Africa',
       title: 'Label defects on manufactured packaging',
       category: 'Image Labeling',
       description:
@@ -1666,6 +1705,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-radio-interview-transcription',
+      region: 'Africa',
       title: 'Transcribe Swahili radio interviews',
       category: 'Transcription',
       description:
@@ -1688,6 +1728,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-focus-group-overlap',
+      region: 'Africa',
       title: 'Transcribe focus-group recordings with overlapping speakers',
       category: 'Transcription',
       description:
@@ -1710,6 +1751,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-sacco-loan-register',
+      region: 'Africa',
       title: 'Enter SACCO member applications into the loan register',
       category: 'Data Entry',
       description:
@@ -1732,6 +1774,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-pharmacy-contact-verify',
+      region: 'Africa',
       title: 'Verify pharmacy contact details from county records',
       category: 'Research',
       description:
@@ -1754,6 +1797,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-county-health-translation',
+      region: 'Africa',
       title: 'Translate county health announcements into Kiswahili',
       category: 'Translation',
       description:
@@ -1776,6 +1820,7 @@ export function seedJobs(): Job[] {
     },
     {
       id: 'job-app-onboarding-sheng',
+      region: 'Africa',
       title: 'Localise app onboarding strings into Sheng',
       category: 'Translation',
       description:
@@ -1804,6 +1849,7 @@ export function seedJobs(): Job[] {
     // a pull request against a written brief and writing findings, not writing the fix.
     {
       id: 'job-code-diff-review',
+      region: 'Africa',
       title: 'Review pull request diffs against a coding brief',
       category: 'Content Review',
       description:

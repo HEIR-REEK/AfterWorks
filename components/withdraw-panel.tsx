@@ -23,7 +23,6 @@ import {
   CheckCircle2,
   Clock,
   Hourglass,
-  Info,
   Loader2,
   XCircle,
 } from 'lucide-react'
@@ -222,34 +221,18 @@ export function WithdrawPanel() {
             </span>
           </label>
 
-          {/* ── What the withdrawable figure is, and why ─────────────────────
-              The platform's rule, stated plainly on the panel that acts on it: the number you can
-              take out is not "your balance", it is everything above the board's own total. Without
-              this the figure looks arbitrary — which is exactly the confusion a bare amount causes. */}
-          <div className="rounded-xl border border-border bg-muted/25 p-3">
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <Info className="size-3.5" /> How your withdrawable amount is worked out
-            </p>
-            <ul className="mt-1.5 flex flex-col gap-1 text-[11px] leading-relaxed text-muted-foreground">
-              <li>
-                Your board&apos;s {payouts.thresholdTaskCount || 'every'} task
-                {payouts.thresholdTaskCount === 1 ? '' : 's'} add up to{' '}
-                <strong className="font-medium text-foreground">{formatUsd(payouts.thresholdTaskTotalUsd)}</strong>; with
-                the {formatUsd(quote.withdrawalThresholdUsd - payouts.thresholdTaskTotalUsd)} buffer the bar is{' '}
-                <strong className="font-medium text-foreground">{formatUsd(quote.withdrawalThresholdUsd)}</strong>.
-              </li>
-              <li>
-                You must reach that bar before <em>anything</em> can leave. What sits above it is what you can
-                withdraw — <strong className="font-medium text-foreground">{formatUsd(quote.withdrawableUsd)}</strong>{' '}
-                today.
-              </li>
-              <li>
-                {quote.thresholdMet
-                  ? `You have cleared the bar, so the whole cleared balance is yours to request.`
-                  : `You have ${formatUsd(quote.clearedUsd)} saved towards it, so ${formatUsd(quote.thresholdShortfallUsd)} to go.`}
-              </li>
-            </ul>
-          </div>
+          {/* One line, because the figure is the answer: what can leave now, and — while nothing
+              can — the bar it has to reach. No breakdown. */}
+          <p
+            id="withdrawable-note"
+            className="rounded-xl border border-border bg-muted/25 p-2.5 text-[11px] leading-relaxed text-muted-foreground"
+          >
+            Withdrawable amount is{' '}
+            <strong className="font-semibold text-foreground">{formatUsd(quote.withdrawableUsd)}</strong>
+            {quote.thresholdMet
+              ? '.'
+              : ` — it opens at ${formatUsd(quote.withdrawalThresholdUsd)}; you have ${formatUsd(quote.clearedUsd)}.`}
+          </p>
 
           {/* Destination + how it is paid */}
           <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-muted/25 p-3">

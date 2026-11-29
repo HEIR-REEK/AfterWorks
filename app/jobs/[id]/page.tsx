@@ -373,11 +373,11 @@ export default function JobDetailPage({
                       : needsUnlock
                         ? `Pay ${trainingFee} to Access ${cardRegion} Prices`
                         : needsCardPayment
-                          ? `Pay ${trainingFee} to Open This Card`
+                          ? paymentLabel.button
                           : hasTraining
                             ? isPaid
                               ? 'Continue Training & Assessment'
-                              : `Pay ${trainingFee} to Open This Card`
+                              : paymentLabel.button
                             : 'Take Assessment to Apply'}
                 </Button>
               )}

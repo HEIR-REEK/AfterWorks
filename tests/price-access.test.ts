@@ -214,7 +214,10 @@ test('a $4 card on the Africa board is a per-card charge, not a region purchase'
 
   assert.equal(cardAccessKind({ card, ownRegion: 'Africa' }), 'card', 'pay this card, open this card')
   assert.equal(cardAccessFeeUsd(card, 'Africa'), 4, 'and it costs exactly the $4 it already shows')
-  assert.match(cardAccessBlurb({ kind: 'card', cardRegion: 'Africa', feeUsd: 4 }), /Pay \$4\.00 to open this card\./)
+  // The wording is the American-access one now, but the distinction this test exists for is intact:
+  // the money buys THIS card, and it is never described as buying the board the member is standing on.
+  assert.match(cardAccessBlurb({ kind: 'card', cardRegion: 'Africa', feeUsd: 4 }), /Pay \$4\.00 to access this American card/)
+  assert.match(cardAccessBlurb({ kind: 'card', cardRegion: 'Africa', feeUsd: 4 }), /this card only/)
 
   // The whole point of the distinction: this must never be described as unlocking Africa, a board the
   // member is already standing on. That was the bug — the checkout then refused to take the money.
@@ -351,9 +354,17 @@ test('the six ex-training cards pay Americas rates on every board and charge Ame
   assert.doesNotMatch(label.button, /unlock/i, 'the retired word must not come back')
   assert.doesNotMatch(label.button, /Open This Card/i, 'an American card is not described as a local card')
 
-  // And an ordinary local card still reads as itself.
-  const local = cardAccessLabel({ kind: 'card', feeUsd: 4, cardRegion: 'Africa', americasRated: false, open: false })
-  assert.equal(local.button, 'Pay $4.00 to Open This Card')
+  // EVERY paid card reads the same way now. The platform was explicit: the "Pay $14.00 to Open This
+  // Card" wording must go, and the American access label belongs on all of them — not only on the six
+  // that were converted first. A card that charges anything is an American-rate card here.
+  for (const fee of [4, 12, 14, 25]) {
+    const paid = cardAccessLabel({ kind: 'card', feeUsd: fee, cardRegion: 'Africa', americasRated: false, open: false })
+    assert.equal(paid.button, 'Access Americas Jobs', `a $${fee} card uses the American label`)
+    assert.match(paid.badge, /American card/, 'and the American badge')
+    assert.doesNotMatch(paid.button, /open this card|unlock/i, 'the retired wording is gone')
+  }
+  // A free card is untouched: there is nothing to access and nothing to pay.
+  assert.equal(cardAccessLabel({ kind: 'free', feeUsd: 0, cardRegion: 'Africa', americasRated: false, open: false }).button, 'Start')
 })
 
 test('there is no separate shop page — the price is met on the card', () => {

@@ -257,8 +257,8 @@ async function commandRead(iterations: number): Promise<void> {
 
   console.log(
     dim(
-      `\n  Measured ${point.count} samples from this host. Re-run from a Cloudflare Worker` +
-        ` (\`npm run cf:build && npx wrangler dev\`) to see the edge's number.`,
+      `\n  Measured ${point.count} samples from this host. Run it again from the machine that will` +
+        ` serve production to get that host's number.`,
     ),
   )
   if (view) console.log(dim(`  BENCH_VIEW=${view}`))

@@ -317,12 +317,17 @@ test('the Africa threshold counts all 77 cards on the board, and the panel says 
   assert.equal(taskTotalUsd, 1184.68, 'the 77 task prices add up to $1,184.68')
   assert.equal(thresholdUsd, 1185.68, 'plus the $1 buffer')
 
-  // The withdrawal panel must explain the figure rather than presenting it as the balance.
+  // The withdrawal panel states the figure, nothing more. A three-bullet breakdown of the rule was
+  // too much: the member wants the amount, and the bar only when the amount is zero.
   const panel = readFileSync('components/withdraw-panel.tsx', 'utf8')
-  assert.match(panel, /How your withdrawable amount is worked out/, 'the panel carries the note')
-  assert.match(panel, /thresholdTaskTotalUsd/, 'and quotes what the tasks add up to')
-  assert.match(panel, /thresholdTaskCount/, 'and how many of them there are')
-  assert.match(panel, /What sits above it is what you can\s+withdraw|What sits above it/, 'and what withdrawable actually means')
+  assert.match(panel, /Withdrawable amount is/, 'the panel names the figure')
+  assert.doesNotMatch(panel, /How your withdrawable amount is worked out/, 'no breakdown heading')
+  // The note itself is one paragraph: no bullet list inside it. (The blockers and the request
+  // history keep their lists — only the explanation was cut.)
+  const note = panel.slice(panel.indexOf('id="withdrawable-note"'), panel.indexOf('{/* Destination'))
+  assert.ok(note.length > 0, 'the note is in the panel')
+  assert.doesNotMatch(note, /<ul|<li/, 'the note carries no bulleted breakdown')
+  assert.match(panel, /it opens at/, 'while it is zero, it says what it opens at')
 
   // The wallet must report that count, or the note has nothing to show.
   const wallet = readFileSync('lib/wallet-server.ts', 'utf8')

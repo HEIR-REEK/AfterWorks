@@ -770,6 +770,8 @@ export type WalletSnapshot = {
   thresholdRegion: string
   /** What the board's card prices add up to, before the margin. */
   taskTotalUsd: number
+  /** How many cards on the member's board that total counts. */
+  thresholdTaskCount: number
   /** threshold − cleared, floored at zero; 0 once the member has cleared it. */
   thresholdShortfallUsd: number
   payoutNumber: string

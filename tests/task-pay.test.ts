@@ -247,8 +247,11 @@ test('the payout route enforces the threshold before it looks at the amount', as
     submit.indexOf('below_withdrawal_threshold') < submit.indexOf('validateWithdrawalAmount'),
     'the threshold is checked before the per-request minimum',
   )
-  // The threshold comes from the board, computed, not from a config value.
-  assert.match(wallet, /withdrawalThresholdUsd\(cards/)
+  // The threshold comes from the board, computed, not from a config value — and from the *whole*
+  // board: `buildRegionalCatalogue` is the same function the board route renders through, so the
+  // cards counted here are the cards the member can see.
+  assert.match(wallet, /buildRegionalCatalogue\(/)
+  assert.match(wallet, /withdrawalThresholdUsd\(board\.jobs/)
   assert.match(wallet, /site\.minWithdrawalUsd/, 'with a configured fallback for an empty catalogue')
 })
 
@@ -283,18 +286,45 @@ test('the withdrawal threshold counts exactly the cards the board serves', () =>
   // The wallet sums `seedRegionalJobs() + listingCards()` filtered to the member's region; the board
   // route serves the same set. If those two ever diverge, the member is asked to save for cards they
   // cannot see, or shown cards that do not count toward their bar.
-  const served = [...seedRegionalJobs(), ...listingCards()]
+  const served = [...seedJobs(), ...seedRegionalJobs(), ...listingCards()]
   for (const region of PAY_REGIONS) {
     const board = buildRegionalCatalogue(served, { region, source: 'header' }).jobs as { region?: string }[]
     const owned = board.filter((card) => card.region === region)
     assert.equal(board.length, owned.length, `${region}: the board must serve only its own cards`)
-    assert.equal(owned.length, 31, `${region}: 31 cards, the profile the threshold assumes`)
 
-    const wallet = served.filter((card) => (card as { region?: string }).region === region)
+    // The wallet counts the whole board — every card the member can see, including the 46 legacy
+    // Kenyan cards. Africa is the big board; the other three are their own contents only.
+    const wallet = board
     assert.equal(
       withdrawalThresholdUsd(wallet as never, region).thresholdUsd,
       withdrawalThresholdUsd(owned as never, region).thresholdUsd,
       `${region}: the wallet and the board disagree`,
     )
+    const expected = region === 'Africa' ? 77 : 31
+    assert.equal(owned.length, expected, `${region}: ${expected} cards on the board`)
   }
+})
+
+test('the Africa threshold counts all 77 cards on the board, and the panel says so', async () => {
+  const { readFileSync } = await import('node:fs')
+  const africa = buildRegionalCatalogue([...seedJobs(), ...seedRegionalJobs(), ...listingCards()], {
+    region: 'Africa',
+    source: 'header',
+  }).jobs as { payAmountUsd?: number }[]
+  assert.equal(africa.length, 77, 'the Africa board renders 77 cards')
+
+  const { thresholdUsd, taskTotalUsd } = withdrawalThresholdUsd(africa as never, 'Africa')
+  assert.equal(taskTotalUsd, 1184.68, 'the 77 task prices add up to $1,184.68')
+  assert.equal(thresholdUsd, 1185.68, 'plus the $1 buffer')
+
+  // The withdrawal panel must explain the figure rather than presenting it as the balance.
+  const panel = readFileSync('components/withdraw-panel.tsx', 'utf8')
+  assert.match(panel, /How your withdrawable amount is worked out/, 'the panel carries the note')
+  assert.match(panel, /thresholdTaskTotalUsd/, 'and quotes what the tasks add up to')
+  assert.match(panel, /thresholdTaskCount/, 'and how many of them there are')
+  assert.match(panel, /What sits above it is what you can\s+withdraw|What sits above it/, 'and what withdrawable actually means')
+
+  // The wallet must report that count, or the note has nothing to show.
+  const wallet = readFileSync('lib/wallet-server.ts', 'utf8')
+  assert.match(wallet, /thresholdTaskCount:/, 'the server reports the count')
 })

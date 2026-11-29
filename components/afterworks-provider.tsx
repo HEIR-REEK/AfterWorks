@@ -197,6 +197,10 @@ export type PayoutState = {
   thresholdShortfallUsd: number
   /** The region whose board set the threshold. */
   thresholdRegion: string
+  /** How many cards on that board the threshold counts — all of them. */
+  thresholdTaskCount: number
+  /** What those cards' prices add up to, before the buffer. */
+  thresholdTaskTotalUsd: number
   withdrawableKes: number
   pendingKes: number
   usdToKes: number
@@ -227,6 +231,8 @@ const BLANK_PAYOUTS: PayoutState = {
   withdrawalThresholdUsd: 0,
   thresholdShortfallUsd: 0,
   thresholdRegion: '',
+  thresholdTaskCount: 0,
+  thresholdTaskTotalUsd: 0,
   withdrawableKes: 0,
   pendingKes: 0,
   usdToKes: 0,
@@ -576,6 +582,8 @@ export function AfterWorksProvider({ children }: { children: ReactNode }) {
         withdrawalThresholdUsd: Number(data.withdrawalThresholdUsd ?? 0) || 0,
         thresholdShortfallUsd: Number(data.thresholdShortfallUsd ?? 0) || 0,
         thresholdRegion: String(data.thresholdRegion ?? ''),
+        thresholdTaskCount: Number(data.thresholdTaskCount ?? 0) || 0,
+        thresholdTaskTotalUsd: Number(data.taskTotalUsd ?? 0) || 0,
         withdrawableKes: Number(fx.withdrawableKes ?? 0) || 0,
         pendingKes: Number(fx.pendingKes ?? 0) || 0,
         usdToKes: Number(data.usdToKes ?? 0) || 0,

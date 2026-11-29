@@ -84,3 +84,52 @@ test('the public job page never calls a paid card free', async () => {
   assert.doesNotMatch(describe({ trainingRequired: true, trainingFeeUsd: 12 }), /free/)
   assert.match(describe({ trainingRequired: true }), /free/)
 })
+
+// ─── Live-data fixes: the importer, and the $14 wall ────────────────────────
+
+test('importing a card keeps its per-region rates', async () => {
+  // Seen live: the board showed $10 and $11 with a $4 fee while the code says $52–$72 and $12. The
+  // admin path never wrote `payByRegion`, so the American rates could not reach Firestore — and an
+  // imported premium card would have been capped to the local ceiling and paid $14 for a $12 purchase.
+  const { starterJobInput } = await import('@/lib/job-seed')
+  const { sanitizeJob, sanitizePayByRegion } = await import('@/lib/firestore-admin')
+  const { seedRegionalJobs } = await import('@/lib/regional-jobs')
+  const { payForRegion } = await import('@/lib/pay-regions')
+
+  const card = (seedRegionalJobs() as { id: string; payAmountUsd: number; payByRegion?: unknown }[]).find((c) =>
+    c.id.includes('africa-invoice'),
+  )!
+  const doc = sanitizeJob(starterJobInput(card as never)) as { payByRegion?: Record<string, number> }
+  assert.ok(doc.payByRegion, 'the document carries the table')
+  assert.equal(payForRegion(doc as never, 'Africa'), card.payAmountUsd, 'and pays what the card says in Africa')
+
+  // Only real regions survive; junk keys and non-positive amounts are dropped.
+  assert.deepEqual(sanitizePayByRegion({ Africa: 52, Mars: 10, Asia: -1 }), { payByRegion: { Africa: 52 } })
+  assert.deepEqual(sanitizePayByRegion({}), {}, 'no table means the scalar rule, as before')
+})
+
+test('the Africa board does not put every card on the $14 ceiling', async () => {
+  const { buildRegionalCatalogue } = await import('@/lib/job-regions')
+  const { seedJobs } = await import('@/lib/afterworks-data')
+  const { seedRegionalJobs } = await import('@/lib/regional-jobs')
+  const { listingCards } = await import('@/lib/job-cards')
+
+  const board = buildRegionalCatalogue([...seedJobs(), ...seedRegionalJobs(), ...listingCards()], {
+    region: 'Africa',
+    source: 'header',
+  }).jobs as { payAmountUsd: number; payByRegion?: unknown }[]
+  const plain = board.filter((card) => !card.payByRegion)
+
+  // The complaint: 44 different cards all showed $14. Now they spread across the band.
+  const atCeiling = plain.filter((card) => card.payAmountUsd === 14).length
+  assert.ok(atCeiling <= 5, `${atCeiling} cards are stacked on $14`)
+  assert.ok(new Set(plain.map((card) => card.payAmountUsd)).size >= 20, 'prices are distinguishable')
+  // And the band still holds.
+  assert.ok(Math.min(...plain.map((card) => card.payAmountUsd)) >= 6, 'nothing below the $6 floor')
+  assert.ok(Math.max(...plain.map((card) => card.payAmountUsd)) <= 14, 'nothing above the African ceiling')
+
+  // The American cards keep their stated rate; the spread must not touch them.
+  for (const card of board.filter((c) => c.payByRegion)) {
+    assert.ok(card.payAmountUsd > 45, 'an American card is never spread into the African band')
+  }
+})

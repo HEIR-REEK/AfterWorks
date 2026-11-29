@@ -60,6 +60,9 @@ export function starterJobInput(job: Job): AdminJobInput {
     description: job.description,
     responsibilities: job.responsibilities,
     payAmountUsd: job.payAmountUsd,
+    // The American-rate cards state their rate per region. Dropping this on import is what would
+    // have capped them to the local ceiling and paid $14 for a $12 purchase.
+    payByRegion: job.payByRegion,
     estimatedMinutes: job.estimatedMinutes,
     capacity: job.capacity,
     slotsRemaining: job.slotsRemaining,

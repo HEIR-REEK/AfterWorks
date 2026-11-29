@@ -2803,6 +2803,15 @@ export type AdminJobInput = {
   description: string
   responsibilities: string[]
   payAmountUsd: number
+  /**
+   * What this card pays in each region, when that differs from the scalar.
+   *
+   * This is how a card is American-priced while sitting on another board: `payForRegion()` gives an
+   * explicit table precedence over the scalar, so without a table an $64 card in Africa was capped to
+   * the African ceiling and paid $14. It was read from documents but never written by this path, so
+   * the rates could not survive a round trip through the console or the importer.
+   */
+  payByRegion?: Record<string, number>
   estimatedMinutes: number
   capacity: number
   slotsRemaining?: number
@@ -2825,6 +2834,27 @@ export type AdminJobInput = {
  * form validation is a convenience. Exported (it is pure and touches no Firestore) so the fee/pay
  * round trip an admin edit performs is covered by `tests/job-catalogue.test.ts`.
  */
+/**
+ * A card's per-region pay table, bounded to the regions that exist.
+ *
+ * Only the four known regions and `default` are accepted, each a positive amount rounded to cents.
+ * An unrecognised key is dropped rather than stored: `payForRegion()` looks up by exact region name,
+ * so a typo would be a silently unpaid region, and a stored unknown key would keep looking valid.
+ * An empty result means "no table" — the scalar's region-ceiling behaviour, exactly as before.
+ */
+export function sanitizePayByRegion(raw: unknown): { payByRegion?: Record<string, number> } {
+  if (!raw || typeof raw !== 'object') return {}
+  const allowed = ['Africa', 'Americas', 'Europe', 'Asia', 'default']
+  const out: Record<string, number> = {}
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!allowed.includes(key)) continue
+    const amount = Number(value)
+    if (!Number.isFinite(amount) || amount <= 0) continue
+    out[key] = Math.max(0.5, Math.min(10_000, Math.round(amount * 100) / 100))
+  }
+  return Object.keys(out).length > 0 ? { payByRegion: out } : {}
+}
+
 export function sanitizeJob(input: AdminJobInput, existing?: Record<string, unknown> | null) {
   const title = String(input.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 120)
   if (!title) throw new Error('Job title is required.')
@@ -2940,6 +2970,7 @@ export function sanitizeJob(input: AdminJobInput, existing?: Record<string, unkn
       .filter(Boolean)
       .slice(0, 12),
     payAmountUsd: Math.max(0.5, Math.min(10_000, Math.round(Number(input.payAmountUsd) * 100) / 100 || 0)),
+    ...sanitizePayByRegion(input.payByRegion),
     estimatedMinutes: Math.max(5, Math.min(10_080, Math.round(Number(input.estimatedMinutes) || 60))),
     capacity,
     slotsRemaining: slots,

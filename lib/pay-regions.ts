@@ -199,6 +199,22 @@ export const REGION_PAY_FLOOR: Partial<Record<PayRegion, number>> = {
 }
 
 /**
+ * The bottom of each board's advertised band.
+ *
+ * Used when spreading prices across a band (`spreadBandPrices`): a card the ceiling would otherwise
+ * flatten is placed somewhere in `[floors, ceiling]` rather than being allowed to slide to $1, which
+ * would advertise work far below the band the platform set (Africa $6–$14, the others rising).
+ * Distinct from `REGION_PAY_FLOOR`, which exists to *raise* a legacy card onto a board that prices
+ * above it — that rule still applies only to the Americas.
+ */
+export const REGION_BAND_FLOOR: Record<PayRegion, number> = {
+  Africa: 6,
+  Asia: 12,
+  Europe: 12,
+  Americas: 46,
+}
+
+/**
  * The amount a card pays in a region.
  *
  * An explicit table always wins, because that is the admin stating the price per region. Without

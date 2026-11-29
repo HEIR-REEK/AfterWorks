@@ -557,7 +557,7 @@ export function seedJobs(): Job[] {
       capacity: 80,
       slotsRemaining: 64,
       trainingRequired: true,
-      trainingFeeUsd: 14,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: 'How these support calls are structured',
@@ -593,7 +593,7 @@ export function seedJobs(): Job[] {
       capacity: 40,
       slotsRemaining: 32,
       trainingRequired: true,
-      trainingFeeUsd: 15,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: 'Section 1: The medical transcription workflow',
@@ -657,7 +657,7 @@ export function seedJobs(): Job[] {
       capacity: 25,
       slotsRemaining: 20,
       trainingRequired: true,
-      trainingFeeUsd: 20,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "The court transcript template",
@@ -694,7 +694,7 @@ export function seedJobs(): Job[] {
       capacity: 100,
       slotsRemaining: 78,
       trainingRequired: true,
-      trainingFeeUsd: 18,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "The street-scene taxonomy",
@@ -730,7 +730,7 @@ export function seedJobs(): Job[] {
       capacity: 30,
       slotsRemaining: 24,
       trainingRequired: true,
-      trainingFeeUsd: 25,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "Anatomical region protocol",
@@ -788,7 +788,7 @@ export function seedJobs(): Job[] {
       capacity: 50,
       slotsRemaining: 41,
       trainingRequired: true,
-      trainingFeeUsd: 16,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "Choosing the dominant land use",
@@ -893,7 +893,7 @@ export function seedJobs(): Job[] {
       capacity: 60,
       slotsRemaining: 47,
       trainingRequired: true,
-      trainingFeeUsd: 15,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "Marketplace policy codes",
@@ -929,7 +929,7 @@ export function seedJobs(): Job[] {
       capacity: 35,
       slotsRemaining: 28,
       trainingRequired: true,
-      trainingFeeUsd: 16,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "The four-category matrix",
@@ -1011,7 +1011,7 @@ export function seedJobs(): Job[] {
       capacity: 20,
       slotsRemaining: 16,
       trainingRequired: true,
-      trainingFeeUsd: 22,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "Contract structure and defined terms",
@@ -1114,7 +1114,7 @@ export function seedJobs(): Job[] {
       capacity: 55,
       slotsRemaining: 44,
       trainingRequired: true,
-      trainingFeeUsd: 14,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "Sentiment decision rules",
@@ -1152,7 +1152,7 @@ export function seedJobs(): Job[] {
       capacity: 30,
       slotsRemaining: 24,
       trainingRequired: true,
-      trainingFeeUsd: 18,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "Reconciliation before correction",
@@ -1210,7 +1210,7 @@ export function seedJobs(): Job[] {
       capacity: 40,
       slotsRemaining: 33,
       trainingRequired: true,
-      trainingFeeUsd: 16,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: "Field boundaries and overlap",
@@ -1289,7 +1289,7 @@ export function seedJobs(): Job[] {
       capacity: 18,
       slotsRemaining: 11,
       trainingRequired: true,
-      trainingFeeUsd: 24,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: 'Build the speaker map before the first line',
@@ -1326,7 +1326,7 @@ export function seedJobs(): Job[] {
       capacity: 60,
       slotsRemaining: 46,
       trainingRequired: true,
-      trainingFeeUsd: 14,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: 'Label what is visible, not what you expect',
@@ -1409,7 +1409,7 @@ export function seedJobs(): Job[] {
       capacity: 28,
       slotsRemaining: 19,
       trainingRequired: true,
-      trainingFeeUsd: 18,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: 'Minimum data, maximum care',
@@ -1469,7 +1469,7 @@ export function seedJobs(): Job[] {
       capacity: 32,
       slotsRemaining: 23,
       trainingRequired: true,
-      trainingFeeUsd: 15,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: 'Severity before wording',
@@ -1529,7 +1529,7 @@ export function seedJobs(): Job[] {
       capacity: 24,
       slotsRemaining: 17,
       trainingRequired: true,
-      trainingFeeUsd: 22,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: 'Subtitle timing and reading speed',
@@ -1868,7 +1868,7 @@ export function seedJobs(): Job[] {
       trainingRequired: true,
       // Matches the other review-tier cards (the medical and legal transcription cards sit at
       // $15/$20); the assess-and-reason work here is closer to those than to a formatting task.
-      trainingFeeUsd: 16,
+      trainingFeeUsd: 12,
       trainingNotes: [
         {
           title: 'Reading a diff without being able to run it',

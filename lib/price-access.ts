@@ -185,7 +185,11 @@ export const CARD_ACCESS_PURPOSE = 'card_access'
  * member already on the Africa board.
  */
 export function cardAccessBlurb(input: { kind: CardAccessKind; cardRegion: string; feeUsd: number }): string {
-  if (input.kind === 'card') return `Pay $${input.feeUsd.toFixed(2)} to open this card.`
+  // A paid card on the member's own board is an American-rate card: the fee is the American access
+  // price, and the wording says so. "Pay $X to open this card" is retired everywhere.
+  if (input.kind === 'card') {
+    return `Pay $${input.feeUsd.toFixed(2)} to access this American card — it opens this card only.`
+  }
   if (input.kind === 'region') {
     return `Pay $${input.feeUsd.toFixed(2)} to access ${input.cardRegion} job prices — every card on that board, no VPN.`
   }
@@ -237,7 +241,10 @@ export function cardAccessLabel(input: {
   if (input.kind === 'region') {
     return { badge: `Pay ${fee} to access ${input.cardRegion} prices`, button: `Pay ${fee} to Access ${input.cardRegion} Prices` }
   }
-  return { badge: `Pay ${fee} to open this card`, button: `Pay ${fee} to Open This Card` }
+  // EVERY paid card on the member's own board is an American-rate card, so every one of them uses
+  // the same button. "Pay $14.00 to Open This Card" is retired — the platform asked for the American
+  // access wording on all of them, not only the six that were converted first.
+  return { badge: `American card · pay ${fee} to access`, button: 'Access Americas Jobs' }
 }
 
 /** The band an ordinary card on the member's own board pays — the figure the premium card beats. */
@@ -283,9 +290,12 @@ export function paidCardExplanation(input: {
       `One payment of ${fee} opens ${input.cardRegion} job prices — every card on that board — for good. No VPN needed.`
     )
   }
+  // A paid card on the member's own board that is not rated above the band. The button now says
+  // "Access Americas Jobs", so the sentence must say the same thing — a card that reads one way and
+  // explains itself another is how the wording drifted in the first place.
   return (
-    `This card charges ${fee} once to open it — its course and its paid task — and it opens this card only. ` +
-    `Most cards on your board cost nothing; this is the kind that carries a fee.`
+    `This is an American-priced job card. To access it you must pay ${fee} — the American access price — ` +
+    `which opens this card only. Most cards on your board cost nothing to open.`
   )
 }
 

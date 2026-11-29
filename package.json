@@ -11,6 +11,7 @@
     "brand:build": "node scripts/build-brand-assets.mjs",
     "brand:embed": "node scripts/embed-email-logo.mjs",
     "seed:catalogue": "tsx scripts/seed-jobs.ts",
+    "reprice:catalogue": "tsx scripts/reprice-jobs.ts",
     "sample:jobs": "tsx scripts/sample-jobs/export.ts",
     "hash:admin-password": "node scripts/hash-admin-password.mjs",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes",

@@ -133,3 +133,116 @@ test('the Africa board does not put every card on the $14 ceiling', async () => 
     assert.ok(card.payAmountUsd > 45, 'an American card is never spread into the African band')
   }
 })
+
+// ─── The admin side: editing must not erase, and the originals must be re-priceable ─────────────
+
+test('an admin save that does not touch the rate table keeps it', async () => {
+  // Seen live: re-opening a $52 card in the console and saving it (title edit, no rate field) wiped
+  // `payByRegion`, and the card silently fell back to the local ceiling — an American card paying
+  // $14. The console has no per-region inputs, so *every* save sends `payByRegion: undefined`.
+  const { sanitizeJob } = await import('@/lib/firestore-admin')
+  const base = {
+    title: 'Transcribe regional call recordings',
+    category: 'Transcription',
+    description: 'Transcribe twenty short recordings with timestamps.',
+    responsibilities: ['Keep timestamps', 'Flag unclear audio'],
+    payAmountUsd: 52,
+    estimatedMinutes: 120,
+    capacity: 25,
+    slotsRemaining: 25,
+    trainingRequired: true,
+    trainingFeeUsd: 12,
+    requiresVerified: true,
+    status: 'open',
+  } as never
+  const stored = { payAmountUsd: 52, trainingFeeUsd: 12, payByRegion: { Africa: 52, Asia: 52, Europe: 52, Americas: 52 } }
+
+  const kept = sanitizeJob(base, stored) as { payByRegion?: Record<string, number> }
+  assert.deepEqual(kept.payByRegion, stored.payByRegion, 'an untouched save keeps the American rates')
+
+  // An explicit empty table still means "no table", and an explicit table still replaces it.
+  const cleared = sanitizeJob({ ...(base as object), payByRegion: {} } as never, stored) as { payByRegion?: unknown }
+  assert.equal(cleared.payByRegion, undefined)
+  const replaced = sanitizeJob({ ...(base as object), payByRegion: { Africa: 60 } } as never, stored) as {
+    payByRegion?: unknown
+  }
+  assert.deepEqual(replaced.payByRegion, { Africa: 60 })
+})
+
+test('re-pricing a card writes prices and nothing an operator edited', async () => {
+  // The 46 original cards sit outside the import batch on purpose, so a content drop never clobbers
+  // a curated card — and that left them pinned to their old price with no way to correct them.
+  // `repricePublishedCards()` is the narrow fix; this pins that it stays narrow.
+  const { planReprice } = await import('@/lib/job-seed')
+  const { seedJobs } = await import('@/lib/afterworks-data')
+
+  const original = seedJobs().find((job) => job.trainingRequired === true && job.trainingFeeUsd === 12)
+  assert.ok(original, 'a $12 legacy card exists to re-price')
+  assert.equal(original.payByRegion, undefined, 'a legacy card carries a scalar price, not a table')
+
+  const stale = {
+    title: 'A title the operator reworded by hand',
+    description: 'A brief the operator rewrote.',
+    capacity: 3,
+    payAmountUsd: 80,
+    trainingFeeUsd: 25,
+  }
+  const plan = planReprice(original, stale, 'owner@afterworks.test')
+  assert.equal(plan.unchanged, false)
+  const payload = plan.payload!
+  assert.deepEqual(Object.keys(payload).sort(), [
+    'payAmountUsd',
+    'trainingFeeUsd',
+    'trainingRequired',
+    'updatedAt',
+    'updatedBy',
+  ])
+  assert.equal(payload.payAmountUsd, original.payAmountUsd)
+  assert.equal(payload.trainingFeeUsd, 12, 'the legacy fee normalises to the American access price')
+  assert.equal(payload.updatedBy, 'owner@afterworks.test')
+  assert.equal('title' in payload, false, 'a re-price never rewrites content')
+  assert.equal('capacity' in payload, false)
+
+  // A card already at its catalogue price is not written at all, so the button is safe to re-run.
+  const clean = planReprice(original, { payAmountUsd: original.payAmountUsd, trainingFeeUsd: 12 }, 'owner@afterworks.test')
+  assert.equal(clean.unchanged, true)
+  assert.equal(clean.payload, undefined)
+
+  // A premium card brings its table with it, so re-pricing cannot drop the American rates.
+  const premium = seedJobs().find((job) => job.payByRegion && Object.keys(job.payByRegion).length > 0)
+  if (premium) {
+    const premiumPlan = planReprice(premium, { payAmountUsd: 14 }, 'owner@afterworks.test')
+    assert.deepEqual(premiumPlan.payload?.payByRegion, premium.payByRegion)
+  }
+
+  // And a card that is not seeded — an operator's own — is refused rather than silently invented.
+  const { repricePublishedCards } = await import('@/lib/job-seed')
+  await assert.rejects(
+    () => repricePublishedCards({ ids: ['job-not-in-the-catalogue'], dryRun: true }),
+    (err: unknown) => (err as Error & { code?: string }).code === 'unknown_ids',
+  )
+})
+
+test('the console exposes the re-price, with a preview before it writes', async () => {
+  // The dry run is the whole safety model: an operator sees the list of cards and the before/after
+  // prices, then confirms. A button that wrote on first click would be a price change nobody read.
+  const page = readFileSync('app/admin/jobs/page.tsx', 'utf8')
+  assert.match(page, /Re-price live cards/)
+  assert.match(page, /adminApi\.repriceCatalogue\(\{ dryRun \}\)/)
+  assert.match(page, /Preview the changes/)
+  // Owner-only, like the import beside it: the nearest enclosing guard above the button is `isOwner`.
+  const buttonAt = page.indexOf('Re-price live cards')
+  assert.ok(buttonAt > 0)
+  const guard = page.lastIndexOf('{isOwner && (', buttonAt)
+  assert.ok(guard > 0, 'the re-price button sits inside an owner guard')
+  // That guard opens on a `<Button>` and nothing else, so the button is the first thing in it.
+  assert.match(page.slice(guard, buttonAt), /^\{isOwner && \(\s*<Button/)
+
+  const route = readFileSync('app/api/admin/jobs/route.ts', 'utf8')
+  assert.match(route, /action === 'reprice'/)
+  assert.match(route, /JOB_CATALOGUE_REPRICED/)
+  assert.match(route, /clearPublicJobsCache\(\)/, 'the public card page is not left stale')
+
+  const client = readFileSync('lib/admin.ts', 'utf8')
+  assert.match(client, /repriceCatalogue/)
+})

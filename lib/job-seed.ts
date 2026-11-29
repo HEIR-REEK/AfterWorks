@@ -81,6 +81,110 @@ export function starterJobInput(job: Job): AdminJobInput {
   }
 }
 
+/**
+ * Bring an *already published* card's price and access fee up to date, and change nothing else.
+ *
+ * The 46 original Kenyan cards are deliberately excluded from `IMPORTABLE_CATALOGUE_JOB_IDS`: that
+ * list exists so a content drop can add new cards "without touching cards an operator already
+ * curated". But those 46 are exactly the cards whose fees changed, and a full re-import would
+ * overwrite an operator's edited title, brief or capacity along with the price. So this is the narrow
+ * tool for that job — it writes `payAmountUsd`, `trainingFeeUsd`, `trainingRequired` and `payByRegion`
+ * (the American rate, where a card states one) and touches no other field.
+ *
+ * Ids are resolved against the seed catalogue only, so it can never be pointed at an arbitrary
+ * document. `--dry-run` reports the difference without writing.
+ */
+export type RepriceChange = {
+  id: string
+  title: string
+  from: { payAmountUsd: number | null; trainingFeeUsd: number | null; hasRateTable: boolean }
+  to: { payAmountUsd: number; trainingFeeUsd: number; hasRateTable: boolean }
+}
+
+/**
+ * The whole of one card's re-price, as a pure decision.
+ *
+ * Split out of `repricePublishedCards()` so the two things that actually matter can be tested
+ * without a database: **which** cards get written, and that the write carries *prices only*. A
+ * re-price that quietly rewrote a title or a brief would be a catalogue import wearing a smaller
+ * name — the reason the 46 original cards were excluded from the import in the first place.
+ */
+export function planReprice(
+  job: Job,
+  stored: Record<string, unknown>,
+  actorEmail?: string,
+): { change: RepriceChange; unchanged: boolean; payload?: Record<string, unknown> } {
+  const toPay = Number(job.payAmountUsd ?? 0) || 0
+  const toFee = Number(job.trainingFeeUsd ?? 0) || 0
+  const change: RepriceChange = {
+    id: job.id,
+    title: String(job.title ?? ''),
+    from: {
+      payAmountUsd: Number.isFinite(Number(stored.payAmountUsd)) && stored.payAmountUsd !== undefined
+        ? Number(stored.payAmountUsd)
+        : null,
+      trainingFeeUsd: stored.trainingFeeUsd === undefined ? null : Number(stored.trainingFeeUsd),
+      hasRateTable: Boolean(stored.payByRegion),
+    },
+    to: { payAmountUsd: toPay, trainingFeeUsd: toFee, hasRateTable: Boolean(job.payByRegion) },
+  }
+  const unchanged =
+    change.from.payAmountUsd === toPay &&
+    (change.from.trainingFeeUsd ?? 0) === toFee &&
+    change.from.hasRateTable === change.to.hasRateTable
+  if (unchanged) return { change, unchanged }
+  return {
+    change,
+    unchanged,
+    payload: {
+      payAmountUsd: toPay,
+      trainingFeeUsd: toFee,
+      trainingRequired: job.trainingRequired === true,
+      ...(job.payByRegion ? { payByRegion: job.payByRegion } : {}),
+      updatedAt: new Date().toISOString(),
+      updatedBy: actorEmail?.trim() || STARTER_IMPORT_ACTOR,
+    },
+  }
+}
+
+export async function repricePublishedCards(opts: {
+  ids?: string[]
+  dryRun?: boolean
+  actorEmail?: string
+} = {}): Promise<{ changes: RepriceChange[]; written: number }> {
+  const byId = new Map(importableCards().map((job) => [job.id, job]))
+  const seedIds = [...byId.keys()]
+  const requested = opts.ids && opts.ids.length > 0 ? opts.ids.map((id) => id.trim()).filter(Boolean) : seedIds
+  const ids = [...new Set(requested)]
+  const unknown = ids.filter((id) => !byId.has(id))
+  if (unknown.length > 0) {
+    throw new StarterImportError(`Not a seeded card id: ${unknown.join(', ')}`, 'unknown_ids')
+  }
+
+  const db = dbOrNull()
+  if (!db) throw new StarterImportError('Firebase Admin is not configured.', 'storage_unavailable')
+
+  const changes: RepriceChange[] = []
+  // Typed loosely on purpose: this module must not depend on the admin namespace's types, and the
+  // reference is only ever passed straight back to `set`.
+  const writes: { ref: { set: (data: Record<string, unknown>, opts: { merge: boolean }) => Promise<unknown> }; payload: Record<string, unknown> }[] = []
+
+  for (const id of ids) {
+    const job = byId.get(id)!
+    const ref = db.collection('jobs').doc(id)
+    const snap = await ref.get()
+    // Only cards that exist. A missing card is the import button's job, not this one's.
+    if (!snap.exists) continue
+    const plan = planReprice(job, (snap.data() ?? {}) as Record<string, unknown>, opts.actorEmail)
+    if (plan.unchanged) continue
+    changes.push(plan.change)
+    if (!opts.dryRun && plan.payload) writes.push({ ref, payload: plan.payload })
+  }
+
+  for (const { ref, payload } of writes) await ref.set(payload, { merge: true })
+  return { changes, written: writes.length }
+}
+
 export async function importStarterJobs(opts: {
   ids?: string[]
   overwrite?: boolean

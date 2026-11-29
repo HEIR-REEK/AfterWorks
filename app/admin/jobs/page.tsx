@@ -13,6 +13,7 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   Save,
   Search,
   Settings2,
@@ -194,6 +195,9 @@ export default function AdminJobsPage() {
   const [confirmDelete, setConfirmDelete] = useState<AdminJobRow | null>(null)
   const [confirmImport, setConfirmImport] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [confirmReprice, setConfirmReprice] = useState(false)
+  const [repricing, setRepricing] = useState(false)
+  const [repricePreview, setRepricePreview] = useState<{ id: string; title: string; from: { payAmountUsd: number | null; trainingFeeUsd: number | null }; to: { payAmountUsd: number; trainingFeeUsd: number } }[] | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -572,6 +576,20 @@ export default function AdminJobsPage() {
               <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setConfirmImport(true)}>
                 <Upload className="size-3.5" />
                 Import reviewed cards
+              </Button>
+            )}
+            {isOwner && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="gap-1.5"
+                onClick={() => {
+                  setRepricePreview(null)
+                  setConfirmReprice(true)
+                }}
+              >
+                <RefreshCw className="size-3.5" />
+                Re-price live cards
               </Button>
             )}
             {isOwner && (
@@ -1346,9 +1364,74 @@ export default function AdminJobsPage() {
       )}
 
       <ReasonDialog
+        open={confirmReprice}
+        title={repricePreview ? 'Write these prices to the live cards?' : 'Re-price live cards?'}
+        description={
+          repricePreview ? (
+            <div className="space-y-1.5">
+              <p>
+                {repricePreview.length === 0
+                  ? 'Nothing to change — every live card already carries its catalogue price and access fee.'
+                  : `${repricePreview.length} card${repricePreview.length === 1 ? '' : 's'} will be written. Titles, briefs, capacity and regions are not touched.`}
+              </p>
+              {repricePreview.length > 0 && (
+                <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border/70 bg-background/60 p-2 font-mono text-[11px]">
+                  {repricePreview.slice(0, 60).map((change) => (
+                    <li key={change.id} className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-foreground">{change.title}</span>
+                      <span className="shrink-0 text-muted-foreground tabular">
+                        {formatUsd(change.from.payAmountUsd ?? 0)} → {formatUsd(change.to.payAmountUsd)} · fee{' '}
+                        {formatUsd(change.to.trainingFeeUsd)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            'Checks every card already on the boards against its catalogue price and American access fee, and writes only the ones that drifted. This is the only way to correct the original hand-authored cards — the import deliberately never touches them. Nothing is written until you see the list.'
+          )
+        }
+        confirmLabel={repricePreview ? `Write ${repricePreview.length} card${repricePreview.length === 1 ? '' : 's'}` : 'Preview the changes'}
+        tone="default"
+        requireReason={false}
+        busy={repricing}
+        confirmDisabled={repricePreview !== null && repricePreview.length === 0}
+        onCancel={() => {
+          setConfirmReprice(false)
+          setRepricePreview(null)
+        }}
+        onConfirm={async () => {
+          setRepricing(true)
+          try {
+            const dryRun = repricePreview === null
+            const result = await adminApi.repriceCatalogue({ dryRun })
+            if (dryRun) {
+              setRepricePreview(result.changes)
+              push(
+                'success',
+                result.changes.length === 0
+                  ? 'Every live card already carries its catalogue price.'
+                  : `${result.changes.length} card${result.changes.length === 1 ? '' : 's'} need re-pricing. Review the list, then write it.`,
+              )
+            } else {
+              push('success', `Re-priced ${result.written} card${result.written === 1 ? '' : 's'}. The boards are up to date.`)
+              setConfirmReprice(false)
+              setRepricePreview(null)
+              await load()
+            }
+          } catch (err) {
+            push('error', err instanceof Error ? err.message : 'The cards could not be re-priced.')
+          } finally {
+            setRepricing(false)
+          }
+        }}
+      />
+
+      <ReasonDialog
         open={confirmImport}
         title="Publish the reviewed catalogue?"
-        description="Adds every reviewed card to the live jobs collection: the 2026 expansion, the assessment-only batch, and the regional batch — six cards on each of the four region boards, one in every category, each with its own briefing, assessment and training price. Ids that already exist are skipped; older and hand-authored cards are never touched."
+        description="Adds every reviewed card to the live jobs collection: the 2026 expansion, the assessment-only batch, and the regional batch — six cards on each of the four region boards, one in every category, each with its own briefing, assessment and training price. Ids that already exist are skipped; older and hand-authored cards are never touched. Use “Re-price live cards” to bring those originals up to date — it changes prices only."
         confirmLabel="Import reviewed cards"
         tone="default"
         requireReason={false}

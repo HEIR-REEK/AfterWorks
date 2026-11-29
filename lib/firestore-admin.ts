@@ -2970,7 +2970,13 @@ export function sanitizeJob(input: AdminJobInput, existing?: Record<string, unkn
       .filter(Boolean)
       .slice(0, 12),
     payAmountUsd: Math.max(0.5, Math.min(10_000, Math.round(Number(input.payAmountUsd) * 100) / 100 || 0)),
-    ...sanitizePayByRegion(input.payByRegion),
+    // The console has no per-region field, so its payload never carries one. Falling back to the
+    // stored table means "save without touching the rate" preserves it; before this, opening and
+    // saving a $52 card silently dropped its table and the card fell back to the $14 ceiling with a
+    // $12 fee — the exact bug this whole thread is about, re-created by any edit.
+    ...(input.payByRegion === undefined
+      ? sanitizePayByRegion(existing?.payByRegion)
+      : sanitizePayByRegion(input.payByRegion)),
     estimatedMinutes: Math.max(5, Math.min(10_080, Math.round(Number(input.estimatedMinutes) || 60))),
     capacity,
     slotsRemaining: slots,

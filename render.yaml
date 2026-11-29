@@ -1,43 +1,51 @@
-# Render Blueprint for the AfterWorks web service.
+# Render blueprint — the whole deployment, in the repo, so it cannot be half-configured.
 #
-# Every secret is `sync: false`, meaning Render will ask for the value at create/update time instead
-# of reading it from this file — so nothing privileged can ever be committed by pasting it here.
-# Fill them in from .env.example; the app refuses to start a console with no session secret, so a
-# half-configured deploy fails loudly rather than quietly running with defaults.
+# This replaced Cloudflare Workers, whose build failed before running on every commit: `cf:build`
+# passed locally while the live site kept serving an older build, so merged fixes never shipped.
+# Here the build is the same command anyone can run (`npm run build`), and the start command is the
+# standalone server Next.js produces, so what is tested is what is deployed.
 services:
   - type: web
     name: afterworks
     runtime: node
     plan: starter
-    rootDir: .
-    buildCommand: npm ci && npm run build
-    startCommand: npm run start
-    healthCheckPath: /api/health
+    region: frankfurt
+    branch: main
     autoDeploy: true
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:render
+    healthCheckPath: /api/health
+    # The health check is honest — it reports degraded when Firestore or the client config is
+    # missing — so a deploy is only accepted once the app can actually serve members.
+    maxShutdownDelaySeconds: 30
     envVars:
-      # ── Runtime ────────────────────────────────────────────────────────────
-      - key: NODE_VERSION
-        value: 20.18.0
+      # `next build` needs this to emit `.next/standalone`; `start:render` runs that server.
+      - key: NEXT_OUTPUT_STANDALONE
+        value: "1"
       - key: NODE_ENV
         value: production
-      - key: APP_URL
-        sync: false # https://<service>.onrender.com
-      - key: NEXT_PUBLIC_APP_URL
-        sync: false
-      - key: APP_ALLOWED_HOSTS
-        sync: false # comma-separated public hostnames; anything else gets 400
-      - key: ALLOW_E2B_PREVIEW_HOSTS
-        value: "false" # leave false in production; set true only on an e2b preview service
+      # Render terminates TLS in front of the app, so the client IP arrives in a forwarded header.
       - key: TRUST_PROXY_HEADERS
         value: "true"
       - key: FORCE_SECURE_COOKIES
         value: "true"
-      # Console authority is the HttpOnly cookie. Leave bearer/ID-token admin auth off.
-      - key: ALLOW_ADMIN_BEARER_AUTH
-        value: "false"
-
-      # ── Firebase (client config; read server-side and passed to the provider) ──
+      # The board's region comes from the connection. Cloudflare supplied `CF-IPCountry`; Render does
+      # not, so the app's own country lookup is switched on. It is credential-free and caches results
+      # per IP for 12 hours. Set this to "" to fall back to the profile country picker instead.
+      - key: GEOIP_LOOKUP_URL
+        value: https://ipapi.co/
+      - key: NODE_VERSION
+        value: "22"
+      # Secrets are set in the dashboard, never here — see DEPLOYMENT.md. Listed so the requirement
+      # is visible in the file that deploys the app:
+      #   FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY
+      #   FIREBASE_WEB_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_APP_ID
+      #   PAYSTACK_SECRET_KEY, PAYSTACK_PUBLIC_KEY, ADMIN_SESSION_SECRET
       - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
         sync: false
       - key: FIREBASE_WEB_API_KEY
         sync: false
@@ -45,112 +53,9 @@ services:
         sync: false
       - key: FIREBASE_APP_ID
         sync: false
-      - key: FIREBASE_STORAGE_BUCKET
-        sync: false
-      - key: FIREBASE_MESSAGING_SENDER_ID
-        sync: false
-      # Full service-account JSON on one line. Never commit it; never expose it to the client.
-      - key: FIREBASE_SERVICE_ACCOUNT_JSON
-        sync: false
-
-      # ── Operations console ─────────────────────────────────────────────────
-      - key: ADMIN_EMAILS
-        sync: false # the only roster that grants console access
-      - key: ADMIN_SESSION_SECRET
-        sync: false # >= 32 chars: openssl rand -base64 48
-      - key: ADMIN_PASSWORD_SCRYPT
-        sync: false # from: node scripts/hash-admin-password.mjs
-      - key: ADMIN_SESSION_TTL_MINUTES
-        value: "45"
-      - key: ADMIN_LOCKOUT_THRESHOLD
-        value: "5"
-      - key: ADMIN_LOCKOUT_SECONDS
-        value: "900"
-
-      # ── Maintenance + rate limiting ────────────────────────────────────────
-      - key: MAINTENANCE_EDGE_GATE
-        value: "true"
-      - key: MAINTENANCE_CACHE_MS
-        value: "10000"
-      # Emergency gate for when Firestore is unreachable and the console cannot save. Leave empty.
-      - key: MAINTENANCE_FORCE
-        value: ""
-      - key: MAINTENANCE_FORCE_UNTIL
-        value: ""
-      - key: MAINTENANCE_FORCE_PATHS
-        value: ""
-      - key: MAINTENANCE_FORCE_MESSAGE
-        value: ""
-      # Outage page is rendered at the edge with no app bundle; only change in an emergency.
-      - key: MAINTENANCE_STATIC_SHELL
-        value: "true"
-      - key: API_RATE_LIMIT_ENABLED
-        value: "true"
-      - key: API_RATE_LIMIT_PER_MINUTE
-        value: "120"
-      - key: MIDDLEWARE_RATE_LIMIT
-        value: "true"
-      - key: MIDDLEWARE_RATE_LIMIT_PER_MINUTE
-        value: "300"
-      - key: ADMIN_STATS_CACHE_MS
-        value: "60000"
-      - key: EMAIL_TIMEOUT_MS
-        value: "8000"
-      - key: EMAIL_MAX_CONCURRENT
-        value: "4"
-      - key: EMAIL_MAX_PER_MINUTE
-        value: "60"
-
-      # ── Payments ───────────────────────────────────────────────────────────
       - key: PAYSTACK_SECRET_KEY
         sync: false
-      - key: PAYSTACK_WEBHOOK_SECRET
+      - key: PAYSTACK_PUBLIC_KEY
         sync: false
-      - key: PAYSTACK_TRAINING_AMOUNT
-        value: "10"
-      - key: PAYSTACK_AMOUNT_KES
-        value: "1300"
-      - key: USD_TO_KES_RATE
-        value: "129"
-      - key: MIN_WITHDRAWAL_USD
-        value: "10"
-      - key: PAYOUT_CLEARING_WINDOW_HOURS
-        value: "24"
-
-      # ── Identity verification ──────────────────────────────────────────────
-      # No provider credentials: identity is decided by an owner in the admin console. A member
-      # asks for a review from their profile; the console shows the queue and the owner approves or
-      # rejects. If DIDIT_* variables are still set on the service they are inert — delete them.
-
-      # ── External jobs (Adzuna) ────────────────────────────────────────────
-      # Optional: the /work/external feed stays off until both credentials are set. Adzuna has no
-      # Kenya market; ADZUNA_COUNTRY must be one of its supported codes. Commercial use needs a
-      # licence agreement with Adzuna — see .env.example.
-      - key: ADZUNA_APP_ID
-        sync: false
-      - key: ADZUNA_APP_KEY
-        sync: false
-      - key: ADZUNA_COUNTRY
-        value: "gb"
-      - key: ADZUNA_MAX_DAYS_OLD
-        value: "30"
-
-      # ── Signup email verification (Resend) ────────────────────────────────
-      - key: RESEND_API_KEY
-        sync: false
-      - key: EMAIL_FROM
-        sync: false # AfterWorks <noreply@your-verified-domain>
-      - key: EMAIL_VERIFY_TTL_HOURS
-        value: "24"
-
-      # ── Self-service password reset (email OTP, same Resend sender) ───────
-      - key: PASSWORD_RESET_CODE_TTL_MINUTES
-        value: "15"
-      - key: PASSWORD_RESET_MAX_ATTEMPTS
-        value: "5"
-
-      # ── Contact addresses shown in the UI ──────────────────────────────────
-      - key: NEXT_PUBLIC_SUPPORT_EMAIL
-        sync: false
-      - key: NEXT_PUBLIC_OPS_EMAIL
+      - key: ADMIN_SESSION_SECRET
         sync: false

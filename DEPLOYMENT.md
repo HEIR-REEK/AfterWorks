@@ -1,5 +1,29 @@
 # AfterWorks Deployment Guide
 
+> **Current production target: Render.** `render.yaml` in the repository root is the whole
+> deployment — service type, build and start commands, health check, region and the non-secret
+> environment. Point Render at this repo and it deploys `main` on every push.
+>
+> ```
+> build  npm ci --include=dev && npm run build     (NEXT_OUTPUT_STANDALONE=1)
+> start  node scripts/start-standalone.mjs
+> health /api/health
+> ```
+>
+> `scripts/start-standalone.mjs` exists because `next build` with standalone output does **not**
+> copy `public/` or `.next/static` into `.next/standalone`; without that copy the app serves HTML
+> with no CSS, no client JS and no images. It also forwards SIGTERM so an in-flight payout request
+> is not cut off.
+>
+> Region detection: Render does not send a country header, so `GEOIP_LOOKUP_URL` is set to
+> `https://ipapi.co/` (credential-free, cached per IP for 12 hours). Set it to an empty string to
+> fall back to the country picker on the member's profile.
+>
+> Secrets (Firebase service account, Paystack keys, `ADMIN_SESSION_SECRET`) are set in the Render
+> dashboard, never in `render.yaml`. A container image is also provided (`Dockerfile`) for Fly,
+> Railway or a VPS; it runs the same build and the same start command.
+
+
 Production deployment instructions for the AfterWorks backend.
 
 ## Pre-Deployment Checklist

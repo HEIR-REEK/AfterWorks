@@ -1,0 +1,12 @@
+node_modules
+.next
+.open-next
+.wrangler
+.git
+.github
+coverage
+*.log
+.env
+.env.local
+.env.*.local
+scripts/*.ts

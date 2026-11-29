@@ -54,3 +54,13 @@ test('no secret is committed in the blueprint', () => {
     assert.match(yaml.slice(entry, entry + 120), /sync: false/, `${key} is not committed`)
   }
 })
+
+test('the blueprint runs on the free instance type, and nothing paid-only is declared', () => {
+  // The point of the move was to stop paying for a deploy that did not work. `plan: starter` is $7 a
+  // month; the free instance type is $0 and is a real web service.
+  assert.match(yaml, /plan: free/, 'the service must not require payment to deploy')
+  assert.doesNotMatch(yaml, /plan: (starter|standard|pro)/, 'no paid instance type')
+  // `maxShutdownDelaySeconds` is a paid-instance setting; leaving it in makes the blueprint invalid
+  // on the free type rather than graceful.
+  assert.doesNotMatch(yaml, /maxShutdownDelaySeconds/)
+})

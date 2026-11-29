@@ -36,6 +36,9 @@ COPY --from=build --chown=nextjs:nodejs /app/package.json ./package.json
 
 USER nextjs
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+# `r.ok` is deliberately not required: /api/health answers 503 when a dependency is degraded (no
+# Firebase credentials in a fresh container, for example), and a container that is up but degraded is
+# still up. What this must catch is "the process is not serving" — a refused connection or a timeout.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(()=>process.exit(0)).catch(()=>process.exit(1))"
 CMD ["node", "scripts/start-standalone.mjs"]

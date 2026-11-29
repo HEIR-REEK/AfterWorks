@@ -231,7 +231,7 @@ export function cardAccessLabel(input: {
   if (input.americasRated) {
     // The premium conversion: an American-rate card. The badge states the American price; the button
     // says what that price is for. Both say "this card", because the payment opens this card only.
-    return { badge: `American rate · ${fee} to open this card`, button: `Pay ${fee} to Access American-Rate Jobs` }
+    return { badge: `American card · pay ${fee} to access`, button: `Pay ${fee} to Access This American Card` }
   }
   if (input.kind === 'region') {
     return { badge: `Pay ${fee} to access ${input.cardRegion} prices`, button: `Pay ${fee} to Access ${input.cardRegion} Prices` }
@@ -263,6 +263,8 @@ export function paidCardExplanation(input: {
   cardRegion: string
   ownRegion: string
   americasRated: boolean
+  /** The card's own rate, so the American-rate sentence can quote it. */
+  payUsd?: number
 }): string {
   if (input.kind === 'free' || !(input.feeUsd > 0)) return ''
   const premium = premiumRateExplanation({
@@ -270,6 +272,7 @@ export function paidCardExplanation(input: {
     cardRegion: input.cardRegion,
     feeUsd: input.feeUsd,
     ownRegion: input.ownRegion,
+    payUsd: input.payUsd,
   })
   if (premium) return premium
   const fee = `$${input.feeUsd.toFixed(2)}`
@@ -301,14 +304,20 @@ export function premiumRateExplanation(input: {
   cardRegion: string
   feeUsd: number
   ownRegion: string
+  /** The card's own rate, quoted in the sentence so it names a number instead of a category. */
+  payUsd?: number
 }): string {
   if (!input.americasRated) return ''
   if (input.cardRegion === 'Americas' || input.ownRegion === 'Americas') return ''
   const band = LOCAL_BOARD_BAND[input.ownRegion] ?? LOCAL_BOARD_BAND.Africa!
   const fee = `$${input.feeUsd.toFixed(2)}`
+  // The platform's wording, in its order: say what the card IS, say what it pays, then say what it
+  // costs to access. The rate figure is passed in, so the sentence quotes the card's real price
+  // instead of talking about "the American rate" in the abstract.
+  const pay = input.payUsd && input.payUsd > 0 ? ` It pays the American rate — $${input.payUsd.toFixed(2)}.` : ''
   return (
-    `This is an American-rate job card, listed on the ${input.cardRegion} board. ` +
-    `Ordinary ${input.cardRegion} cards pay $${band.min}–$${band.max} ${band.kind}; this one pays the American rate. ` +
-    `To open it from ${input.ownRegion} you pay the American access price once — ${fee} — and that opens this card only.`
+    `This is an American job card with an American price.${pay} ` +
+    `To access it from ${input.cardRegion} you must pay ${fee} — the American access price — which opens this card only. ` +
+    `Ordinary ${input.cardRegion} cards pay $${band.min}–$${band.max} ${band.kind}; this one is priced with the American cards, not the ${input.ownRegion} ones.`
   )
 }

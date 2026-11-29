@@ -107,6 +107,7 @@ export default function JobDetailPage({
     cardRegion: cardRegion || String(ownRegion || 'Africa'),
     feeUsd: cardFeeUsd,
     ownRegion: String(ownRegion || 'Africa'),
+    payUsd: Number(job.payAmountUsd ?? 0) || 0,
   })
   const paymentLabel = cardAccessLabel({
     kind: accessKind,

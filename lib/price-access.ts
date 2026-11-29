@@ -229,9 +229,10 @@ export function cardAccessLabel(input: {
   }
   if (input.kind === 'free') return { badge: '', button: 'Start' }
   if (input.americasRated) {
-    // The premium conversion: an American-rate card. The badge states the American price; the button
-    // says what that price is for. Both say "this card", because the payment opens this card only.
-    return { badge: `American card · pay ${fee} to access`, button: `Pay ${fee} to Access This American Card` }
+    // The premium conversion: an American-rate card. The button's wording is the platform's, exactly:
+    // "Access Americas Jobs" — no "pay to unlock", and no price in the label, because the badge
+    // directly above it already states the $12 and the price is on the checkout too.
+    return { badge: `American card · pay ${fee} to access`, button: 'Access Americas Jobs' }
   }
   if (input.kind === 'region') {
     return { badge: `Pay ${fee} to access ${input.cardRegion} prices`, button: `Pay ${fee} to Access ${input.cardRegion} Prices` }

@@ -344,9 +344,11 @@ test('the six ex-training cards pay Americas rates on every board and charge Ame
     americasRated: true,
     open: false,
   })
-  assert.equal(label.button, 'Pay $12.00 to Access This American Card')
+  // The platform's wording for the button, verbatim: no "pay to unlock", no price in the label.
+  assert.equal(label.button, 'Access Americas Jobs')
   assert.match(label.badge, /American card/)
   assert.match(label.badge, /\$12\.00/, 'the badge states the access price')
+  assert.doesNotMatch(label.button, /unlock/i, 'the retired word must not come back')
   assert.doesNotMatch(label.button, /Open This Card/i, 'an American card is not described as a local card')
 
   // And an ordinary local card still reads as itself.

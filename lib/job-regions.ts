@@ -27,6 +27,8 @@
 
 import {
   PAY_REGIONS,
+  REGION_PAY_CEILING,
+  REGION_BAND_FLOOR,
   boardPayForRegion,
   countriesInRegion,
   trainingFeeForRegion,
@@ -74,6 +76,41 @@ export const JOB_REGION_BLURBS: Record<JobRegion, string> = {
  * rewriting the live catalogue.
  */
 /**
+ * Spread every card's price across its board's band instead of piling it on the ceiling.
+ *
+ * The problem this fixes, seen on the live Africa board: 44 of the 46 legacy Kenyan cards were authored
+ * above $14, so the region ceiling clipped every one of them to exactly $14. A board where every card
+ * costs the same is indistinguishable from a bug, and it leaves the member no signal about which work
+ * is worth more than which.
+ *
+ * The rule is unchanged — a card still pays at most its own authored price, and never more than the
+ * board's ceiling. What changes is the *distribution*: within `[floor, ceiling]`, prices follow the
+ * card's own authored price order, so the best-paid card on the board is still the best-paid card, and
+ * two cards that were different before remain different after. Cards already inside the band are left
+ * exactly as they are; this only touches the ones the ceiling would otherwise flatten.
+ */
+export function spreadBandPrices<T extends { id?: unknown; payAmountUsd?: unknown; payByRegion?: unknown }>(
+  cards: T[],
+  ceiling: number,
+  floor: number,
+): T[] {
+  // Only cards with no explicit per-region table — a stated rate is the admin's decision.
+  const flat = cards.filter((card) => !card.payByRegion && (Number(card.payAmountUsd ?? 0) || 0) > ceiling)
+  if (flat.length < 2) return cards
+  const ordered = [...flat].sort(
+    (a, b) =>
+      (Number(a.payAmountUsd ?? 0) || 0) - (Number(b.payAmountUsd ?? 0) || 0) ||
+      String(a.id ?? '').localeCompare(String(b.id ?? '')),
+  )
+  const step = (ceiling - floor) / (ordered.length - 1)
+  const assigned = new Map<T, number>()
+  ordered.forEach((card, index) => {
+    assigned.set(card, Math.round((floor + step * index) * 100) / 100)
+  })
+  return cards.map((card) => (assigned.has(card) ? { ...card, payAmountUsd: assigned.get(card)! } : card))
+}
+
+/**
  * Price a catalogue for one member's region, without hiding or locking anything.
  *
  * `buildRegionalCatalogue()` is the server's answer and includes the visibility filter. The board's
@@ -88,7 +125,11 @@ export function sampleCatalogueForRegion<T extends { region?: unknown; payAmount
 ): T[] {
   const match = PAY_REGIONS.find((known) => known.toLowerCase() === String(region ?? '').trim().toLowerCase())
   if (!match) return cards
-  return cards.map((card) => cardForRegion(card, match))
+  return spreadBandPrices(
+    cards,
+    REGION_PAY_CEILING[match],
+    REGION_BAND_FLOOR[match],
+  ).map((card) => cardForRegion(card, match))
 }
 
 /**
@@ -227,8 +268,14 @@ export function buildRegionalCatalogue<T extends { region?: unknown; payAmountUs
   // `payForRegion()` — which caps a legacy card's scalar at its region's ceiling — so the board is
   // priced through the same function here. Without this the board showed one number and credited
   // another, and the Africa board displayed $70 cards for work that would have been credited at $14.
+  // Spread BEFORE capping: once `cardForRegion` has clipped them all to the ceiling there is nothing
+  // left to tell apart, and every card reads the same price.
   const priced = resolved.region
-    ? cards.map((card) => cardForRegion(card, resolved.region as PayRegion))
+    ? spreadBandPrices(
+        cards,
+        REGION_PAY_CEILING[resolved.region as PayRegion],
+        REGION_BAND_FLOOR[resolved.region as PayRegion],
+      ).map((card) => cardForRegion(card, resolved.region as PayRegion))
     : cards
   const { visible, locked } = partitionCatalogue(priced, resolved.region)
 

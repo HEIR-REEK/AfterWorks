@@ -314,8 +314,10 @@ test('the Africa threshold counts all 77 cards on the board, and the panel says 
   assert.equal(africa.length, 77, 'the Africa board renders 77 cards')
 
   const { thresholdUsd, taskTotalUsd } = withdrawalThresholdUsd(africa as never, 'Africa')
-  assert.equal(taskTotalUsd, 1184.68, 'the 77 task prices add up to $1,184.68')
-  assert.equal(thresholdUsd, 1185.68, 'plus the $1 buffer')
+  // The total follows the board's prices, which are now spread across $6–$14 instead of every card
+  // being clipped to $14. Pinned so a pricing change cannot silently move the withdrawal bar.
+  assert.equal(taskTotalUsd, 1007.59, 'the 77 task prices add up to $1,007.59')
+  assert.equal(thresholdUsd, 1008.59, 'plus the $1 buffer')
 
   // The withdrawal panel states the figure, nothing more. A three-bullet breakdown of the rule was
   // too much: the member wants the amount, and the bar only when the amount is zero.

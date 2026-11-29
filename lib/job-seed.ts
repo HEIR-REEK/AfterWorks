@@ -60,6 +60,9 @@ export function starterJobInput(job: Job): AdminJobInput {
     description: job.description,
     responsibilities: job.responsibilities,
     payAmountUsd: job.payAmountUsd,
+    // Whether a US client offers this job. It is what earns the "Access Americas Jobs" label, and
+    // leaving it behind on import would put the card back to being decided by its price alone.
+    americanClient: job.americanClient === true ? true : undefined,
     // The American-rate cards state their rate per region. Dropping this on import is what would
     // have capped them to the local ceiling and paid $14 for a $12 purchase.
     payByRegion: job.payByRegion,
@@ -97,8 +100,18 @@ export function starterJobInput(job: Job): AdminJobInput {
 export type RepriceChange = {
   id: string
   title: string
-  from: { payAmountUsd: number | null; trainingFeeUsd: number | null; hasRateTable: boolean }
-  to: { payAmountUsd: number; trainingFeeUsd: number; hasRateTable: boolean }
+  from: {
+    payAmountUsd: number | null
+    trainingFeeUsd: number | null
+    hasRateTable: boolean
+    americanClient: boolean
+  }
+  to: {
+    payAmountUsd: number
+    trainingFeeUsd: number
+    hasRateTable: boolean
+    americanClient: boolean
+  }
 }
 
 /**
@@ -125,13 +138,20 @@ export function planReprice(
         : null,
       trainingFeeUsd: stored.trainingFeeUsd === undefined ? null : Number(stored.trainingFeeUsd),
       hasRateTable: Boolean(stored.payByRegion),
+      americanClient: stored.americanClient === true,
     },
-    to: { payAmountUsd: toPay, trainingFeeUsd: toFee, hasRateTable: Boolean(job.payByRegion) },
+    to: {
+      payAmountUsd: toPay,
+      trainingFeeUsd: toFee,
+      hasRateTable: Boolean(job.payByRegion),
+      americanClient: job.americanClient === true,
+    },
   }
   const unchanged =
     change.from.payAmountUsd === toPay &&
     (change.from.trainingFeeUsd ?? 0) === toFee &&
-    change.from.hasRateTable === change.to.hasRateTable
+    change.from.hasRateTable === change.to.hasRateTable &&
+    change.from.americanClient === change.to.americanClient
   if (unchanged) return { change, unchanged }
   return {
     change,
@@ -140,6 +160,9 @@ export function planReprice(
       payAmountUsd: toPay,
       trainingFeeUsd: toFee,
       trainingRequired: job.trainingRequired === true,
+      // The access logic follows the card's own marker, so the re-price has to carry it: without
+      // this, a card repriced into the American catalogue would keep the old local treatment.
+      ...(job.americanClient === true ? { americanClient: true } : { americanClient: false }),
       ...(job.payByRegion ? { payByRegion: job.payByRegion } : {}),
       updatedAt: new Date().toISOString(),
       updatedBy: actorEmail?.trim() || STARTER_IMPORT_ACTOR,

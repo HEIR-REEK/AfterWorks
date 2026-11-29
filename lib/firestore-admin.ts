@@ -2804,6 +2804,12 @@ export type AdminJobInput = {
   responsibilities: string[]
   payAmountUsd: number
   /**
+   * True when a US client offers this job. It is what earns the "Access Americas Jobs" label, and it
+   * is a statement about the client rather than a price — see `lib/american-jobs.ts`. Absent on every
+   * local card.
+   */
+  americanClient?: boolean
+  /**
    * What this card pays in each region, when that differs from the scalar.
    *
    * This is how a card is American-priced while sitting on another board: `payForRegion()` gives an
@@ -2977,6 +2983,14 @@ export function sanitizeJob(input: AdminJobInput, existing?: Record<string, unkn
     ...(input.payByRegion === undefined
       ? sanitizePayByRegion(existing?.payByRegion)
       : sanitizePayByRegion(input.payByRegion)),
+    // Same rule as the rate table above: the console has no "American client" checkbox, so a save
+    // that does not mention it keeps whatever the card already says. Dropping it here would have
+    // turned a labelled American job back into an ordinary local card on the next title edit.
+    ...(input.americanClient === undefined
+      ? (existing?.americanClient === true ? { americanClient: true } : {})
+      : input.americanClient === true
+        ? { americanClient: true }
+        : {}),
     estimatedMinutes: Math.max(5, Math.min(10_080, Math.round(Number(input.estimatedMinutes) || 60))),
     capacity,
     slotsRemaining: slots,

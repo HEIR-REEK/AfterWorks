@@ -316,8 +316,11 @@ test('the Africa threshold counts all 77 cards on the board, and the panel says 
   const { thresholdUsd, taskTotalUsd } = withdrawalThresholdUsd(africa as never, 'Africa')
   // The total follows the board's prices, which are now spread across $6–$14 instead of every card
   // being clipped to $14. Pinned so a pricing change cannot silently move the withdrawal bar.
-  assert.equal(taskTotalUsd, 1007.59, 'the 77 task prices add up to $1,007.59')
-  assert.equal(thresholdUsd, 1008.59, 'plus the $1 buffer')
+  // Pinned so a pricing change cannot silently move the withdrawal bar. It moved once more when the
+  // American catalogue reached the board: the US-client jobs pay American rates on the African board,
+  // so their prices are counted at those rates rather than at a spread $6–$14.
+  assert.equal(taskTotalUsd, 2012.78, 'the 77 task prices add up to $2,012.78')
+  assert.equal(thresholdUsd, 2013.78, 'plus the $1 buffer')
 
   // The withdrawal panel states the figure, nothing more. A three-bullet breakdown of the rule was
   // too much: the member wants the amount, and the bar only when the amount is zero.

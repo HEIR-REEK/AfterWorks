@@ -455,12 +455,20 @@ test('the Africa board shows no foreign-region card and no unexplained price', a
     'another region’s card must not appear on the Africa board',
   )
 
-  // 2. Every card above the African band is an American-rate card, and only those.
+  // 2. Every card above the African band is an American job, and nothing above the band is anything
+  // else. The count is no longer pinned to six: the catalogue now carries a full American set on the
+  // board (the 24 premium cards plus the US-client cards that used to be local), and what matters is
+  // that the label and the money agree card by card.
   const above = cards.filter((card) => card.payAmountUsd > 14)
   for (const card of above) {
-    assert.ok(isAmericasRated(card), `${card.id} pays $${card.payAmountUsd} without being American-rate`)
+    assert.ok(isAmericasRated(card), `${card.id} pays $${card.payAmountUsd} without being an American job`)
   }
-  assert.equal(above.length, 6, 'the six American-rate cards, and nothing else, sit above the band')
+  assert.ok(above.length >= 6, `expected the American catalogue above the band, found ${above.length}`)
+  // And the reverse direction, which is the one that produced "$12 for $14": no card may carry the
+  // American access wording while paying African money.
+  for (const card of cards.filter((card) => isAmericasRated(card))) {
+    assert.ok(card.payAmountUsd >= 46, `${card.id} is labelled American work but pays $${card.payAmountUsd}`)
+  }
 
   // 3. Every paid card explains its price — the complaint was a bare "pay to unlock".
   for (const card of cards) {
@@ -489,6 +497,8 @@ test('the board and the payout agree on every card', async () => {
     const board = buildRegionalCatalogue(catalogue, { region, source: 'header' })
     for (const card of board.jobs as { id?: string; payAmountUsd: number; payByRegion?: unknown; region?: string }[]) {
       const shows = card.payAmountUsd
+      // The marker travels with the card into the payout rule, exactly as the server passes it — an
+      // American job pays its American rate wherever the member is standing.
       const pays = taskRateUsd(card as never, region)
       assert.equal(shows, pays, `${region}/${card.id}: shows $${shows} but would pay $${pays}`)
     }

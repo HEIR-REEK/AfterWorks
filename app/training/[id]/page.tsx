@@ -64,6 +64,7 @@ function PaystackCheckoutSection({
   jobId,
   priceRegion,
   premiumAccess,
+  hasTraining,
   premiumWhy,
   feeUsd,
   userEmail,
@@ -78,7 +79,9 @@ function PaystackCheckoutSection({
   priceRegion: string
   /** True when the card pays Americas rates outside the Americas — the checkout is Americas access. */
   premiumAccess?: boolean
-  /** Why this card pays an American rate while sitting on another board. */
+  /** Such a card may have no training modules; its paid assessment then replaces "course and task". */
+  hasTraining?: boolean
+  /** Why this card is American work, in the member's words. */
   premiumWhy?: string
   /** The tier's price; falls back to the region ceiling when the card states no fee. */
   feeUsd?: number
@@ -219,7 +222,9 @@ function PaystackCheckoutSection({
               ? `This card is priced for ${priceRegion}. Pay once to access ${priceRegion} job prices and its cards — including this one — pay ${priceRegion} rates. No VPN, and no changing where you connect from.`
               : premiumWhy
                 ? `${premiumWhy} No VPN, and no changing where you connect from.`
-                : 'This card carries an access fee. Pay it once to open this card — its course and its paid task — wherever you connect from.'}{' '}
+                : `This card carries an access fee. Pay it once to open this card — ${
+                    hasTraining ? 'its course and its paid task' : 'its paid assessment and its application'
+                  } — wherever you connect from.`}{' '}
             The course and the task open as soon as the payment is confirmed.
           </p>
         </div>
@@ -636,6 +641,9 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
   //    opens.** The old training-fee card, reused exactly as it was.
   //  • 'region' — the card is priced for another region: pay that board's prices and its cards open.
   // Both are "paid cards"; the difference is the scope of what the payment unlocks.
+  // The card type is passed through deliberately: `trainingRequired` decides whether there are modules
+  // and whether a price cap applies, not whether the card is paid for. An American job can be an
+  // assessment-only card with an access price, and it still has to be bought before it opens.
   const accessKind = cardAccessKind({ card: { region: cardRegion, trainingFeeUsd: cardFeeUsd, trainingRequired: hasTraining }, ownRegion })
   const needsCardPayment = accessKind === 'card' && !isJobPaid(job.id)
   const needsUnlock = accessKind === 'region' && !unlockedPriceRegions.includes(cardRegion)
@@ -644,13 +652,14 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
   // A card charge is sent as the card (`jobId` alone); a region charge names the region. Sending a
   // region for an own-board card was what made the checkout refuse to take the member's money.
   const checkoutRegion = needsUnlock ? cardRegion || ownRegion : ''
-  // An Americas-rated card is bought with Americas access, wherever it sits — so the checkout says so.
-  const americasRated = isAmericasRated(job)
-  const premiumAccess = americasRated && ownRegion !== 'Americas'
+  // An American job is bought with American access, wherever the member is standing — the button and
+  // the checkout heading say exactly that. Decided from the card's own marker, not from its price or
+  // which board it happens to be on, so a US-client card reads the same on all four boards.
+  const premiumAccess = isAmericasRated(job)
   // The sentence from the card and the job page, repeated at the point of payment.
   const premiumWhy = paidCardExplanation({
     kind: accessKind,
-    americasRated,
+    americasRated: isAmericasRated(job),
     cardRegion: cardRegion || ownRegion,
     feeUsd: accessKind === 'free' ? 0 : cardFeeUsd,
     ownRegion,
@@ -680,7 +689,9 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
           {needsUnlock
             ? `This card is priced for ${cardRegion || 'another region'} and is locked until you pay to access ${cardRegion || 'that region'} job prices. Once paid, its course and its paid task open for you — wherever you connect from.`
             : needsCardPayment
-              ? `This card costs ${formatUsd(cardFeeUsd)} to open. Paying it opens this card's course and its paid task; both unlock once your identity verification is approved.`
+              ? `This card costs ${formatUsd(cardFeeUsd)} to open. Paying it opens ${
+                  hasTraining ? "this card's course and its paid task" : "this card's paid assessment and its application"
+                }; both unlock once your identity verification is approved.`
               : hasTraining
                 ? `Open — the course and the task are ready. Work through the course, then the task: its timer and what it pays are shown on the card.`
                 : `This job card has no training — it is assessment and application only. The assessment is a paid task: it runs on a timer, and finishing it credits your balance. Identity verification must be approved before it unlocks.`}
@@ -721,6 +732,7 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
                 jobId={job.id}
                 priceRegion={checkoutRegion}
                 premiumAccess={premiumAccess}
+                hasTraining={hasTraining}
                 premiumWhy={premiumWhy}
                 feeUsd={cardFeeUsd}
                 userEmail={userEmail}

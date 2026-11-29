@@ -32,6 +32,7 @@ import {
   safeImageSrc,
 } from '@/lib/afterworks-data'
 import { JOB_REGION_LIST } from '@/lib/job-regions'
+import { isAmericanClientFlag } from '@/lib/american-jobs'
 
 /** How many cards the bounded public read fetches. Kept in step with the Firestore helper. */
 export const CATALOGUE_PAGE_SIZE = 60
@@ -186,6 +187,10 @@ export function normaliseJobRecord(docId: string, raw: unknown, now: number = Da
     // every card the client read looked global — the boards rendered empty and the locked preview
     // had nothing to blur, even though the documents were stored with their region.
     ...(regionOf(data.region) ? { region: regionOf(data.region)! } : {}),
+    // The American-client marker rides along like the region does. Without it the card would come back
+    // out of Firestore as ordinary local work, and the American access wording would be decided from
+    // its price again — the exact regression this field exists to end.
+    ...(isAmericanClientFlag(data.americanClient) ? { americanClient: true } : {}),
     trainingNotes: trainingSections,
     // The answer key is server-only. The browser asks /api/assessments for questions without
     // `correctIndex`/`explanation` and receives the review only after the server scores it.

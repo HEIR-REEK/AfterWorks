@@ -144,6 +144,18 @@ In the console it is **Re-price live cards** beside the import button: the first
 list and writes nothing, the second writes it. Editing a card by hand does not disturb its price
 table — a save that does not touch the rate table keeps the stored one.
 
+### American-client jobs
+
+A card that carries the **Access Americas Jobs** logic is a job offered in America, not a local card
+with a big price: a US client posts the work, it pays $46–$75 **on every board**, opening it costs
+the fixed $12 American access price, and a member in any region can see it and buy it. The console's
+**Offered by an American client** switch is what sets it — the label, the price and the access fee
+all follow from that one field, never from whatever number happens to be in the pay box.
+
+`lib/american-jobs.ts` owns the rule and `americanJobProblem()` audits a card against it: an
+American job below $46, above $75, or charging anything other than $12 is reported rather than
+published. Free local work — the 100 listings — is untouched by any of this.
+
 ### External jobs (Adzuna)
 
 `/admin/jobs/external` imports a third-party listing feed. It is deliberately **not** part of the

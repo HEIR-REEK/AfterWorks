@@ -124,6 +124,12 @@ export type Job = {
   responsibilities: string[]
   payAmountUsd: number
   /**
+   * True when a US client offers this job: American rates, the $12 American access price, and the
+   * "Access Americas Jobs" label on every board. See `lib/american-jobs.ts` for the rule and the
+   * audit that keeps a card's rate and its label in agreement.
+   */
+  americanClient?: boolean
+  /**
    * Per-region pricing. Absent → the card pays `payAmountUsd` everywhere, exactly as before this
    * existed. Present → the member's *verified* region picks the number (see `lib/pay-regions.ts`).
    */
@@ -360,6 +366,18 @@ export function jobHasTraining(job: { trainingRequired?: boolean } | null | unde
 }
 
 /**
+ * Whether the card is bought before it opens: it states a price.
+ *
+ * Deliberately *not* the same question as `jobHasTraining()`. That flag is the card's type — whether
+ * it carries modules — and it was being used as the payment gate as well, which is why an
+ * assessment-only card with a price could never be charged for. An American job can be either kind:
+ * with modules or without, and in both cases the access price comes first.
+ */
+export function jobHasAccessFee(job: { trainingFeeUsd?: number | null } | null | undefined): boolean {
+  return (Number(job?.trainingFeeUsd ?? 0) || 0) > 0
+}
+
+/**
  * Whether a worker must pay a training fee for this card. Same question as `jobHasTraining()`, named
  * for the call sites that are asking about money rather than about content.
  */
@@ -543,16 +561,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-audio-sw',
       region: 'Africa',
-      title: 'Transcribe Swahili customer support calls',
+      title: 'Transcribe Swahili support calls for a US telecom client',
       category: 'Transcription',
       description:
-        'Listen to short recorded customer support calls (2–4 min each) and type accurate Swahili transcripts. Clear audio, familiar everyday vocabulary.',
+        'A US telecom client records short customer support calls (2–4 min each) from its East African line and needs accurate Swahili transcripts. Clear audio, familiar everyday vocabulary.',
       responsibilities: [
         'Transcribe 20 short audio clips verbatim',
         'Add speaker labels (Agent / Customer)',
         'Flag any inaudible sections with a timestamp',
       ],
-      payAmountUsd: 18,
+      americanClient: true,
+      payAmountUsd: 46,
       estimatedMinutes: 150,
       capacity: 80,
       slotsRemaining: 64,
@@ -578,16 +597,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-medical-transcription',
       region: 'Africa',
-      title: 'Transcribe medical consultation recordings',
+      title: 'Transcribe medical consultations for a US telehealth client',
       category: 'Transcription',
       description:
-        'Convert recorded doctor-patient consultations into clean text. Requires attention to medical terminology — a glossary is provided. High accuracy is critical.',
+        'A US telehealth client sends encrypted doctor-patient consultations and needs clean text. Requires attention to medical terminology — an American glossary is provided. High accuracy is critical.',
       responsibilities: [
         'Transcribe 15 consultation recordings (3–6 min each)',
         'Use the provided medical glossary for terminology',
         'Mark unclear speech with [inaudible] tags',
         'Maintain patient confidentiality at all times',
       ],
+      americanClient: true,
       payAmountUsd: 55,
       estimatedMinutes: 300,
       capacity: 40,
@@ -642,16 +662,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-legal-transcription',
       region: 'Africa',
-      title: 'Transcribe court proceeding recordings',
+      title: 'Transcribe court recordings for a US litigation-support firm',
       category: 'Transcription',
       description:
-        'Transcribe audio from court hearings and depositions with high accuracy. Legal terminology glossary provided. Strict formatting guidelines apply.',
+        'A US litigation-support firm needs hearings and depositions transcribed with high accuracy. Legal terminology glossary provided. Strict US court formatting guidelines apply.',
       responsibilities: [
         'Transcribe 10 legal audio clips (5–10 min each)',
         'Format according to the legal transcript template',
         'Use provided glossary for legal terms',
         'Flag any unclear segments with timestamps',
       ],
+      americanClient: true,
       payAmountUsd: 70,
       estimatedMinutes: 360,
       capacity: 25,
@@ -680,15 +701,16 @@ export function seedJobs(): Job[] {
     {
       id: 'job-image-label',
       region: 'Africa',
-      title: 'Label street scene images for a mapping dataset',
+      title: 'Label street-scene images for a US mapping dataset',
       category: 'Image Labeling',
       description:
-        'Draw bounding boxes around vehicles, pedestrians, and road signs in street-level photos. Full guidelines provided; consistency matters more than speed.',
+        'A US mapping company needs bounding boxes around vehicles, pedestrians and road signs in street-level photos. Full guidelines provided; consistency matters more than speed.',
       responsibilities: [
         'Label 100 images using the provided tool',
         'Follow the category guide exactly',
         'Skip and report any corrupted images',
       ],
+      americanClient: true,
       payAmountUsd: 48,
       estimatedMinutes: 240,
       capacity: 100,
@@ -715,16 +737,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-xray-label',
       region: 'Africa',
-      title: 'Annotate chest X-ray regions for AI training',
+      title: 'Annotate chest X-rays for a US medical-AI client',
       category: 'Image Labeling',
       description:
-        'Identify and mark anatomical regions in chest X-ray images using a guided annotation tool. Training module covers all required regions. High-value medical AI dataset.',
+        'A US medical-AI client needs anatomical regions marked in chest X-rays with a guided annotation tool. Training covers every required region. US clinical data-handling rules apply.',
       responsibilities: [
         'Annotate 80 X-ray images using the provided tool',
         'Mark lung fields, heart silhouette, and diaphragm',
         'Flag any ambiguous images for radiologist review',
         'Maintain consistent annotation style throughout',
       ],
+      americanClient: true,
       payAmountUsd: 75,
       estimatedMinutes: 420,
       capacity: 30,
@@ -773,16 +796,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-satellite-label',
       region: 'Africa',
-      title: 'Identify land-use types in satellite imagery',
+      title: 'Classify land use in satellite imagery for a US geospatial client',
       category: 'Image Labeling',
       description:
-        'View satellite images and classify each tile as farmland, urban, forest, water, or barren. Detailed training module with examples for each class.',
+        'A US geospatial client needs satellite tiles classified as farmland, urban, forest, water or barren. Detailed training module with examples for each class.',
       responsibilities: [
         'Classify 150 satellite image tiles',
         'Choose the dominant land-use type per tile',
         'Use provided legend for reference',
         'Complete the accuracy quiz before starting',
       ],
+      americanClient: true,
       payAmountUsd: 60,
       estimatedMinutes: 300,
       capacity: 50,
@@ -879,16 +903,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-content-review',
       region: 'Africa',
-      title: 'Review marketplace listings for policy violations',
+      title: 'Review marketplace listings for a US marketplace',
       category: 'Content Review',
       description:
-        'Read short product listings and flag any that break the provided content policy (prohibited items, misleading claims). Sensitive-content safe.',
+        'A US marketplace needs short product listings reviewed against its content policy (prohibited items, misleading claims). Sensitive-content safe.',
       responsibilities: [
         'Review 200 listings against the policy checklist',
         'Select a violation reason for each flagged item',
         'Escalate ambiguous cases instead of guessing',
       ],
-      payAmountUsd: 45,
+      americanClient: true,
+      payAmountUsd: 46,
       estimatedMinutes: 180,
       capacity: 60,
       slotsRemaining: 47,
@@ -914,16 +939,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-social-review',
       region: 'Africa',
-      title: 'Moderate social media comments for a news platform',
+      title: 'Moderate comments for a US news platform',
       category: 'Content Review',
       description:
-        'Review user-submitted comments on a news website and categorize them as: safe, spam, hate speech, or misinformation. Policy guide provided.',
+        'A US news platform needs user-submitted comments categorised as safe, spam, hate speech or misinformation. Policy guide provided.',
       responsibilities: [
         'Review 300 user comments',
         'Assign one of four categories per comment',
         'Submit confidence score (high / medium / low)',
         'Escalate borderline cases',
       ],
+      americanClient: true,
       payAmountUsd: 65,
       estimatedMinutes: 300,
       capacity: 35,
@@ -996,17 +1022,18 @@ export function seedJobs(): Job[] {
     {
       id: 'job-legal-translation',
       region: 'Africa',
-      title: 'Translate legal contracts EN → Swahili',
+      title: 'Translate legal contracts EN → Swahili for a US law firm',
       category: 'Translation',
       description:
-        'Translate standard commercial contracts from English into Swahili. Legal terminology glossary and reference translations provided. High accuracy is mandatory.',
+        'A US law firm needs standard commercial contracts translated from English into Swahili for counterparties in East Africa. Legal terminology glossary and reference translations provided. High accuracy is mandatory.',
       responsibilities: [
         'Translate 5 contract documents (2–4 pages each)',
         'Use the provided legal glossary for technical terms',
         'Preserve numbering, headings and formatting',
         'Flag any ambiguous clauses for review',
       ],
-      payAmountUsd: 80,
+      americanClient: true,
+      payAmountUsd: 75,
       estimatedMinutes: 480,
       capacity: 20,
       slotsRemaining: 16,
@@ -1100,15 +1127,16 @@ export function seedJobs(): Job[] {
     {
       id: 'job-sentiment-research',
       region: 'Africa',
-      title: 'Rate customer reviews for sentiment and topic',
+      title: 'Rate customer reviews for a US consumer brand',
       category: 'Research',
       description:
-        'Read customer reviews for various products and rate them for sentiment (positive / neutral / negative) and tag the main topic discussed. Training covers edge cases.',
+        'A US consumer brand needs its reviews rated for sentiment (positive / neutral / negative) and tagged by main topic. Training covers edge cases.',
       responsibilities: [
         'Rate 250 customer reviews for sentiment',
         'Assign one topic tag per review from the provided list',
         'Flag reviews with mixed sentiment for spot-check',
       ],
+      americanClient: true,
       payAmountUsd: 50,
       estimatedMinutes: 270,
       capacity: 55,
@@ -1137,16 +1165,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-finance-data-review',
       region: 'Africa',
-      title: 'Validate financial statements for AI training dataset',
+      title: 'Validate financial statements for a US AI dataset',
       category: 'Data Entry',
       description:
-        'Review digitised financial statements and confirm that all figures are correctly extracted. Requires attention to detail and basic numeracy. Comprehensive training included.',
+        'A US data client needs digitised financial statements reviewed so every figure is correctly extracted. Requires attention to detail and basic numeracy. Comprehensive training included.',
       responsibilities: [
         'Validate 100 financial statement extractions',
         'Cross-check totals and line-item figures',
         'Flag discrepancies with a reason code',
         'Complete accuracy must be above 95%',
       ],
+      americanClient: true,
       payAmountUsd: 65,
       estimatedMinutes: 360,
       capacity: 30,
@@ -1195,16 +1224,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-drone-image-label',
       region: 'Africa',
-      title: 'Annotate drone footage for agricultural AI',
+      title: 'Annotate drone footage for a US agritech client',
       category: 'Image Labeling',
       description:
-        'Label crop types and field boundaries in drone images of farmland. Detailed training module included — no prior agricultural knowledge needed.',
+        'A US agritech client needs crop types and field boundaries labelled in drone images of farmland. Detailed training module included — no prior agricultural knowledge needed.',
       responsibilities: [
         'Annotate 120 drone image frames',
         'Draw field boundary polygons accurately',
         'Tag crop type using the provided legend',
         'Pass the calibration test before full task begins',
       ],
+      americanClient: true,
       payAmountUsd: 58,
       estimatedMinutes: 330,
       capacity: 40,
@@ -1233,17 +1263,18 @@ export function seedJobs(): Job[] {
     {
       id: 'job-swahili-radio-interviews',
       region: 'Africa',
-      title: 'Transcribe Swahili radio interviews for a media archive',
+      title: 'Transcribe Swahili radio interviews for a US media archive',
       category: 'Transcription',
       description:
-        'Eight recorded interviews from a county radio series, six to nine minutes each. The audio is clean, but callers, music beds and the occasional name are not. You get a speaker key, a names list and the station house style.',
+        'A US media archive is preserving a county radio series: eight interviews, six to nine minutes each. The audio is clean, but callers, music beds and the occasional name are not. You get a speaker key, a names list and the station house style.',
       responsibilities: [
         'Transcribe eight interviews with host, guest and caller labels',
         'Add timestamps at every speaker change and music bed',
         'Verify names and places against the supplied list',
         'Tag genuinely unclear words instead of guessing',
       ],
-      payAmountUsd: 42,
+      americanClient: true,
+      payAmountUsd: 52,
       estimatedMinutes: 300,
       capacity: 45,
       slotsRemaining: 34,
@@ -1274,17 +1305,18 @@ export function seedJobs(): Job[] {
     {
       id: 'job-focus-group-transcription',
       region: 'Africa',
-      title: 'Transcribe market-research focus groups with overlapping speech',
+      title: 'Transcribe focus groups for a US research agency',
       category: 'Transcription',
       description:
-        'Six focus-group sessions (45–55 minutes) with five or six participants, mixed English and Swahili, and frequent crosstalk. The client needs a usable speaker map and a faithful record for analysis.',
+        'A US research agency ran six focus-group sessions (45–55 minutes) with five or six participants, mixed English and Swahili, and frequent crosstalk. The client needs a usable speaker map and a faithful record for analysis.',
       responsibilities: [
         'Build a speaker map before typing the first line',
         'Transcribe six sessions with participant labels',
         'Mark crosstalk with the client convention and timecodes',
         'Deliver clean verbatim plus a short uncertainty log',
       ],
-      payAmountUsd: 78,
+      americanClient: true,
+      payAmountUsd: 75,
       estimatedMinutes: 480,
       capacity: 18,
       slotsRemaining: 11,
@@ -1311,16 +1343,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-construction-ppe-label',
       region: 'Africa',
-      title: 'Label construction-site photos for PPE and hazard detection',
+      title: 'Label construction-site photos for a US safety-AI client',
       category: 'Image Labeling',
       description:
-        'Annotate 240 construction-site photographs with boxes for helmets, high-visibility vests, ladders, scaffolds and open edges. The taxonomy includes an edge-case gallery for occlusion, distance and motion blur.',
+        'A US safety-AI client needs 240 construction-site photographs annotated with boxes for helmets, high-visibility vests, ladders, scaffolds and open edges. The taxonomy includes an edge-case gallery for occlusion, distance and motion blur.',
       responsibilities: [
         'Draw tight boxes around every visible instance in 240 images',
         'Apply the taxonomy and the occlusion rule from the gallery',
         'Pass a ten-image calibration batch before the main set',
         'Send unreadable or ambiguous frames to the unsure queue',
       ],
+      americanClient: true,
       payAmountUsd: 54,
       estimatedMinutes: 330,
       capacity: 60,
@@ -1394,16 +1427,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-clinic-intake-entry',
       region: 'Africa',
-      title: 'Digitise clinic intake forms under a confidentiality brief',
+      title: 'Digitise clinic intake forms for a US health-record client',
       category: 'Data Entry',
       description:
-        'Key 180 handwritten patient intake forms into a secure structured template. You will enter only the approved fields, use exception codes for missing or illegible answers, and keep every record inside the platform.',
+        'A US health-record client needs 180 handwritten patient intake forms keyed into a secure structured template. You will enter only the approved fields, use exception codes for missing or illegible answers, and keep every record inside the platform.',
       responsibilities: [
         'Enter the approved fields for 180 intake forms',
         'Use the supplied exception codes for blanks and unreadable answers',
         'Double-check patient identifiers and visit dates',
         'Never copy, photograph or discuss a record outside the task',
       ],
+      americanClient: true,
       payAmountUsd: 60,
       estimatedMinutes: 360,
       capacity: 28,
@@ -1454,16 +1488,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-reported-comments-triage',
       region: 'Africa',
-      title: 'Triage reported comments for a community platform',
+      title: 'Triage reported comments for a US community platform',
       category: 'Content Review',
       description:
-        'Work through 450 reported comments covering harassment, hate, spam and self-harm risk. The queue gives you the comment, its surrounding thread and the report reason; the severity matrix tells you what to do next.',
+        'A US community platform needs 450 reported comments worked through, covering harassment, hate, spam and self-harm risk. The queue gives you the comment, its surrounding thread and the report reason; the severity matrix tells you what to do next.',
       responsibilities: [
         'Triage 450 reports with the severity matrix',
         'Read the full thread before deciding on context-dependent cases',
         'Escalate credible threats and self-harm risk immediately',
         'Write a reviewable note for every removal or escalation',
       ],
+      americanClient: true,
       payAmountUsd: 70,
       estimatedMinutes: 320,
       capacity: 32,
@@ -1494,18 +1529,40 @@ export function seedJobs(): Job[] {
       title: 'Translate maternal-health leaflets EN → Swahili',
       category: 'Translation',
       description:
-        'Translate 20 maternal-health leaflets (300–600 words each) from English into clear, respectful Swahili for community clinics. A clinical glossary and two approved reference leaflets are provided.',
+        'Public-health leaflets for East African clinics, funded and supplied by a US charitable foundation that wants them readable by a first-time mother, not written for a ministry file. Translate 20 maternal-health leaflets (300–600 words each) from English into clear, respectful Swahili for community clinics. A clinical glossary and two approved reference leaflets are provided.',
       responsibilities: [
         'Translate all 20 leaflets with the approved glossary',
         'Preserve headings, warnings, numbers and reading level',
         'Keep medical advice exactly as written — add none of your own',
         'Flag ambiguous clinical terms instead of choosing silently',
       ],
+      americanClient: true,
       payAmountUsd: 48,
       estimatedMinutes: 280,
       capacity: 40,
       slotsRemaining: 30,
-      trainingRequired: false,
+      // This is a US-funded client's job at an American rate, so it carries the American access price
+      // and, like every paid card on the platform, its own course — the fee buys the card and the
+      // course together, never one without the other.
+      trainingRequired: true,
+      trainingFeeUsd: 12,
+      trainingNotes: [
+        {
+          title: 'What these leaflets are for',
+          content:
+            'Twenty maternal-health leaflets written in English for a US foundation and distributed at clinics in East Africa. The reader is a first-time mother with limited reading time, not a ministry reviewer — plain Swahili, short sentences, the warning kept where the leaflet puts it. A clinical glossary and two approved reference leaflets are supplied; where the glossary and your instinct disagree, the glossary wins and the disagreement is flagged.',
+        },
+        {
+          title: 'The parts that must not move',
+          content:
+            'Headings, warnings, numbers, dosages and the reading level all survive translation exactly. Do not soften a warning to sound kinder, do not convert milligrams, and do not add advice the leaflet does not contain. A clinical term with no clean Swahili equivalent is flagged, never guessed — a wrong word here is a patient taking the wrong dose, which is why the glossary is mandatory rather than helpful.',
+        },
+        {
+          title: 'Submitting and getting paid',
+          content:
+            'Submit all twenty translated leaflets in the supplied template, plus your flags list. Payment is per completed set and is released after QA; a leaflet where a warning, number or dosage changed is returned regardless of how good the prose was.',
+        },
+      ],
       requiresVerified: true,
       status: 'open',
       closesAt: daysFromNow(7),
@@ -1514,16 +1571,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-kikuyu-training-subtitles',
       region: 'Africa',
-      title: 'Create Kikuyu subtitles for short training videos',
+      title: 'Create Kikuyu subtitles for a US training-video client',
       category: 'Translation',
       description:
-        'Create timed Kikuyu subtitles for 14 training videos (three to five minutes each). The client supplies a terminology glossary, character limits and two worked examples; the audio is clear and the speakers are identified.',
+        'A US learning company needs timed Kikuyu subtitles for 14 training videos (three to five minutes each). The client supplies a terminology glossary, character limits and two worked examples; the audio is clear and the speakers are identified.',
       responsibilities: [
         'Subtitle 14 videos with accurate timecodes',
         'Keep every subtitle within the two-line, 42-character limit',
         'Use the glossary for recurring terms and names',
         'Translate meaning and tone, not word-for-word idioms',
       ],
+      americanClient: true,
       payAmountUsd: 74,
       estimatedMinutes: 420,
       capacity: 24,
@@ -1574,16 +1632,17 @@ export function seedJobs(): Job[] {
     {
       id: 'job-grant-deadline-research',
       region: 'Africa',
-      title: 'Compile verified grant deadlines for small NGOs',
+      title: 'Compile verified grant deadlines for a US foundation',
       category: 'Research',
       description:
-        'Build a verified list of 55 grant opportunities for small East African NGOs: funder, programme, deadline, eligibility, award range and the official application page. Aggregator sites are leads, not evidence.',
+        'A US foundation funding East African NGOs needs a verified list of 55 grant opportunities: funder, programme, deadline, eligibility, award range and the official application page. Aggregator sites are leads, not evidence.',
       responsibilities: [
         'Verify 55 opportunities on the funder’s official page',
         'Record the deadline and its timezone exactly as published',
         'Mark rolling, invite-only and closed programmes',
         'Flag conflicts between an aggregator and the funder',
       ],
+      americanClient: true,
       payAmountUsd: 56,
       estimatedMinutes: 320,
       capacity: 35,
@@ -1850,10 +1909,10 @@ export function seedJobs(): Job[] {
     {
       id: 'job-code-diff-review',
       region: 'Africa',
-      title: 'Review pull request diffs against a coding brief',
+      title: 'Review pull-request diffs for a US engineering client',
       category: 'Content Review',
       description:
-        'Read small pull request diffs (10–40 changed lines, one or two files) beside the written brief that asked for the change, and decide whether the diff does what the brief asked — plus what it breaks. You are reviewing, not rewriting: the deliverable is a short findings list a maintainer can act on.',
+        'A US engineering client needs small pull-request diffs (10–40 changed lines, one or two files) read beside the brief that asked for the change, to decide whether the diff does what was asked — plus what it breaks. You are reviewing, not rewriting: the deliverable is a short findings list a maintainer can act on.',
       responsibilities: [
         'Review 12 pull request diffs against their briefs',
         'Record the verdict (ready to merge / needs changes) with a reason for each',
@@ -1861,7 +1920,8 @@ export function seedJobs(): Job[] {
         'Flag any diff that touches tests, migrations or authentication for a second look',
         'Never push code, never comment on the pull request yourself — findings stay in the task',
       ],
-      payAmountUsd: 32,
+      americanClient: true,
+      payAmountUsd: 50,
       estimatedMinutes: 210,
       capacity: 45,
       slotsRemaining: 38,

@@ -232,19 +232,33 @@ test('no card on the Africa board can be priced at or above $15', () => {
   const catalogue = [...seedJobs(), ...seedRegionalJobs(), ...listingCards()]
   const board = buildRegionalCatalogue(catalogue, { region: 'Africa', source: 'header' })
   const arranged = arrangeBoard('Africa', board.jobs)
-  // The exception the platform asked for: an American-rate card lives on the Africa board and pays
-  // its American rate. Everything else — the ordinary African work — stays under $15.
-  // By the rate it pays, not by the table it carries: the board may strip a table it has already
-  // applied, and a legacy card can never survive on this board above $14 anyway.
-  const americanRate = (card: { payAmountUsd?: unknown }) => Number(card.payAmountUsd ?? 0) >= 46
+  // The exception the platform asked for: a US client's job lives on the Africa board and pays its
+  // American rate. Everything else — the ordinary African work — stays under $15.
+  //
+  // Identified by the card's own marker, not by its price. Price-as-identity was the trap: a card
+  // that had already been capped to $14 could not be told apart from African work, so it was shown
+  // with the American wording over African money.
+  const americanRate = (card: { americanClient?: unknown }) => card.americanClient === true
   const over = arranged.filter((card) => card.payAmountUsd >= 15 && !americanRate(card))
   assert.deepEqual(over.map((card) => `${card.id} $${card.payAmountUsd}`), [], 'no ordinary Africa card may reach $15')
   // And the fee is money too: an ordinary card never charges above the same ceiling.
   for (const card of arranged.filter((entry) => entry.trainingRequired && !americanRate(entry))) {
     assert.ok(Number(card.trainingFeeUsd ?? 0) <= 14, `${card.id} charges a fee above the Africa ceiling`)
   }
-  // The American-rate cards are the only ones above the band, and there are exactly six of them.
-  assert.equal(arranged.filter(americanRate).length, 6, 'six American-rate cards on the Africa board')
+  // The American jobs are the only cards above the band. Every one of them is American work, and
+  // every one pays the American rate — the label and the money cannot part company.
+  const american = arranged.filter(americanRate)
+  assert.ok(american.length >= 6, `expected the American catalogue on the Africa board, found ${american.length}`)
+  for (const card of american) {
+    assert.ok(card.payAmountUsd >= 46, `${card.id} is American work paying $${card.payAmountUsd}`)
+    assert.ok(card.payAmountUsd <= 75, `${card.id} is above the American ceiling at $${card.payAmountUsd}`)
+  }
+  // And the reverse: nothing in the American price band is left unexplained as local work.
+  assert.deepEqual(
+    arranged.filter((card) => card.payAmountUsd >= 46 && !americanRate(card)).map((card) => `${card.id} $${card.payAmountUsd}`),
+    [],
+    'an American rate must belong to an American job',
+  )
 })
 
 test('the Americas board sits above $45, global cards included', () => {
@@ -262,8 +276,15 @@ test('the board shows the price it will pay, not a different one', () => {
   for (const region of ['Africa', 'Asia', 'Europe', 'Americas'] as const) {
     const board = buildRegionalCatalogue(catalogue, { region, source: 'header' })
     for (const card of board.jobs) {
+      // The card's own marker is part of the rule — an American job pays the American rate wherever
+      // it is shown — so it has to be handed to the pricing function here too, exactly as the server
+      // hands it. Omitting it made this test agree with a rule the product no longer uses.
       const expected = payForRegion(
-        { payAmountUsd: card.payAmountUsd, payByRegion: card.payByRegion },
+        {
+          payAmountUsd: card.payAmountUsd,
+          payByRegion: card.payByRegion,
+          americanClient: (card as { americanClient?: unknown }).americanClient,
+        },
         region,
       )
       assert.equal(card.payAmountUsd, expected, `${card.id} on ${region} is displayed at a different price than it pays`)

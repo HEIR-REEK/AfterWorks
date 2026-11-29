@@ -53,6 +53,8 @@ export const WITHDRAWAL_THRESHOLD_MARGIN_USD = 1
 export type TaskCard = {
   payAmountUsd?: unknown
   payByRegion?: RegionalPay | null
+  /** A US client's job pays its American rate on every board — see `lib/american-jobs.ts`. */
+  americanClient?: unknown
   estimatedMinutes?: unknown
 }
 
@@ -92,6 +94,7 @@ export function taskRateUsd(card: TaskCard | null | undefined, region: PayRegion
     {
       payAmountUsd: Number(card.payAmountUsd ?? 0) || 0,
       payByRegion: (card.payByRegion ?? null) as RegionalPay | null,
+      americanClient: card.americanClient,
     },
     region,
   )

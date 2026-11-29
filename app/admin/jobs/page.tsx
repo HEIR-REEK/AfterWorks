@@ -5,6 +5,7 @@ import {
   ArrowDown,
   ArrowUp,
   Briefcase,
+  Check,
   Eye,
   GraduationCap,
   HelpCircle,
@@ -99,6 +100,7 @@ const EMPTY: Draft = {
   capacity: 10,
   slotsRemaining: 10,
   trainingRequired: false,
+  americanClient: false,
   trainingFeeUsd: trainingFeeUsdFor(),
   trainingNotes: [],
   assessmentQuestions: [],
@@ -155,6 +157,8 @@ type Draft = {
   capacity: number
   slotsRemaining: number
   trainingRequired: boolean
+  /** A US client's job: American rate, $12 access, "Access Americas Jobs" on every board. */
+  americanClient: boolean
   trainingFeeUsd: number
   trainingNotes: DraftSection[]
   assessmentQuestions: DraftQuestion[]
@@ -197,7 +201,14 @@ export default function AdminJobsPage() {
   const [importing, setImporting] = useState(false)
   const [confirmReprice, setConfirmReprice] = useState(false)
   const [repricing, setRepricing] = useState(false)
-  const [repricePreview, setRepricePreview] = useState<{ id: string; title: string; from: { payAmountUsd: number | null; trainingFeeUsd: number | null }; to: { payAmountUsd: number; trainingFeeUsd: number } }[] | null>(null)
+  const [repricePreview, setRepricePreview] = useState<
+    {
+      id: string
+      title: string
+      from: { payAmountUsd: number | null; trainingFeeUsd: number | null; americanClient: boolean }
+      to: { payAmountUsd: number; trainingFeeUsd: number; americanClient: boolean }
+    }[]
+  | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -272,6 +283,7 @@ export default function AdminJobsPage() {
       capacity: job.capacity,
       slotsRemaining: job.slotsRemaining,
       trainingRequired: jobHasTraining(job),
+      americanClient: job.americanClient === true,
       trainingFeeUsd: job.trainingFeeUsd && job.trainingFeeUsd > 0 ? job.trainingFeeUsd : 10,
       trainingNotes: (job.trainingNotes ?? []).map((section) => ({
         title: section.title,
@@ -477,6 +489,7 @@ export default function AdminJobsPage() {
         capacity: Number(editing.capacity),
         slotsRemaining: Number(editing.slotsRemaining),
         trainingRequired: editing.trainingRequired === true,
+        americanClient: editing.americanClient === true,
         trainingFeeUsd: editing.trainingRequired === true ? fee : 0,
         trainingNotes: cleanedNotes,
         assessmentQuestions: cleanedQuestions,
@@ -878,10 +891,50 @@ export default function AdminJobsPage() {
                   </p>
                 )}
 
+                {/* Whose client this is. It is the one field that decides whether the card is an
+                    American job — the access wording, the $12 price and the American rate all follow
+                    from it — so it is set here rather than inferred from whatever price was typed. */}
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditing({ ...editing, americanClient: editing.americanClient !== true })}
+                    className={cn(
+                      'flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors',
+                      editing.americanClient === true
+                        ? 'border-primary bg-primary/10 ring-1 ring-primary/30'
+                        : 'border-border bg-background hover:border-primary/40',
+                    )}
+                    aria-pressed={editing.americanClient === true}
+                  >
+                    <span
+                      className={cn(
+                        'mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border',
+                        editing.americanClient === true ? 'border-primary bg-primary text-primary-foreground' : 'border-border',
+                      )}
+                    >
+                      {editing.americanClient === true && <Check className="size-3" />}
+                    </span>
+                    <span className="flex flex-col gap-1">
+                      <span className="text-xs font-semibold text-foreground">Offered by an American client</span>
+                      <span className="text-[11px] leading-snug text-muted-foreground">
+                        The card is a job offered in America: it pays $46–$75 wherever it is shown, opens with{' '}
+                        <strong className="text-foreground">Access Americas Jobs</strong> at $12, and is buyable from
+                        every board. Leave unticked for local work.
+                      </span>
+                    </span>
+                  </button>
+                  {editing.americanClient === true && (
+                    <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-[11px] leading-relaxed text-warning">
+                      An American job must pay $46–$75 and charge $12 to open. Any other combination is a
+                      half-American card — American wording over local money — and will be reported, not published.
+                    </p>
+                  )}
+                </div>
+
                 {editingHasTraining && (
                   <Field
                     label="Card access fee (USD)"
-                    hint={`What a member pays to open this card (or, on a card priced for another region, to access that region's prices). Charged once. ≈ KES ${trainingFeeKesFor(editing.trainingFeeUsd).toLocaleString()} at the current rate, capped by the region ceiling.`}
+                    hint={`What a member pays to open this card. An American job charges the fixed American access price. Charged once. ≈ KES ${trainingFeeKesFor(editing.trainingFeeUsd).toLocaleString()} at the current rate.`}
                   >
                     <input
                       type="number"
@@ -1382,6 +1435,7 @@ export default function AdminJobsPage() {
                       <span className="shrink-0 text-muted-foreground tabular">
                         {formatUsd(change.from.payAmountUsd ?? 0)} → {formatUsd(change.to.payAmountUsd)} · fee{' '}
                         {formatUsd(change.to.trainingFeeUsd)}
+                        {change.to.americanClient ? ' · American job' : ''}
                       </span>
                     </li>
                   ))}

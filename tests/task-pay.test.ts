@@ -28,9 +28,10 @@ import {
   withdrawalThresholdUsd,
 } from '@/lib/task-pay'
 import { REGION_PAY_CEILING, PAY_REGIONS } from '@/lib/pay-regions'
+import { seedJobs } from '@/lib/afterworks-data'
 import { seedRegionalJobs } from '@/lib/regional-jobs'
 import { listingCards } from '@/lib/job-cards'
-import type { JobRegion } from '@/lib/job-regions'
+import { buildRegionalCatalogue, type JobRegion } from '@/lib/job-regions'
 
 const ALL_CARDS = [...seedRegionalJobs(), ...listingCards()] as {
   region?: string
@@ -258,4 +259,42 @@ test('the member’s threshold is derived from their verified region, not the re
   assert.match(fn, /resolveWorkerRegion\(/)
   assert.match(fn, /verifiedCountry: data\.verifiedCountry/, 'verified country first — not the IP')
   assert.doesNotMatch(fn, /requestRegion|resolveRequestCountry/, 'a VPN must not lower the threshold')
+})
+
+// ─── The wallet's threshold and the board must count the same cards ─────────
+
+test('every seeded card belongs to a region, so no card is everyone’s', () => {
+  // The 46 original Kenyan cards shipped before the region split and carried no region, which made
+  // them *global*: they appeared on all four boards while counting toward no region's threshold, and
+  // were dropped from the public listing by the region gate. Their work is Kenyan (Swahili, Kikuyu,
+  // Sheng, SACCOs, county records), so they are Africa's.
+  const cards = [...seedJobs(), ...seedRegionalJobs(), ...listingCards()] as { id?: string; region?: string }[]
+  const stateless = cards.filter((card) => !String(card.region ?? '').trim())
+  assert.deepEqual(stateless.map((card) => card.id), [], 'no card may be region-less')
+  for (const card of cards) {
+    assert.ok(
+      ['Africa', 'Asia', 'Europe', 'Americas'].includes(String(card.region)),
+      `${card.id} has an unknown region: ${card.region}`,
+    )
+  }
+})
+
+test('the withdrawal threshold counts exactly the cards the board serves', () => {
+  // The wallet sums `seedRegionalJobs() + listingCards()` filtered to the member's region; the board
+  // route serves the same set. If those two ever diverge, the member is asked to save for cards they
+  // cannot see, or shown cards that do not count toward their bar.
+  const served = [...seedRegionalJobs(), ...listingCards()]
+  for (const region of PAY_REGIONS) {
+    const board = buildRegionalCatalogue(served, { region, source: 'header' }).jobs as { region?: string }[]
+    const owned = board.filter((card) => card.region === region)
+    assert.equal(board.length, owned.length, `${region}: the board must serve only its own cards`)
+    assert.equal(owned.length, 31, `${region}: 31 cards, the profile the threshold assumes`)
+
+    const wallet = served.filter((card) => (card as { region?: string }).region === region)
+    assert.equal(
+      withdrawalThresholdUsd(wallet as never, region).thresholdUsd,
+      withdrawalThresholdUsd(owned as never, region).thresholdUsd,
+      `${region}: the wallet and the board disagree`,
+    )
+  }
 })

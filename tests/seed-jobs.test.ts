@@ -138,9 +138,16 @@ test('every card resolves a complete course, assessment, public card and checkou
       assert.ok(job.trainingRequired === false, `${job.id} free card should not claim a paid gate`)
     }
 
-    // An open card must survive the public projection; a closed card is intentionally absent.
+    // An open card's public fate is decided by its audience, not by luck. A global card must survive
+    // the public projection; a region-scoped card must be absent from it, because the public listing
+    // cannot know where its reader is and publishing one would index every region's work and price.
     if (job.status === 'open') {
-      assert.ok(toPublicJob(job.id, job, Date.now()), `${job.id} would be dropped from the public board`)
+      const published = toPublicJob(job.id, job, Date.now())
+      if (String(job.region ?? '').trim()) {
+        assert.equal(published, null, `${job.id} is region-scoped and must not reach the public listing`)
+      } else {
+        assert.ok(published, `${job.id} would be dropped from the public board`)
+      }
     }
   }
 })

@@ -332,6 +332,7 @@ export async function getMemberWallet(uid: string): Promise<WalletSnapshot | nul
     withdrawalThresholdUsd: threshold.thresholdUsd,
     thresholdRegion: threshold.region,
     taskTotalUsd: threshold.taskTotalUsd,
+    thresholdTaskCount: threshold.taskCount,
     thresholdShortfallUsd: progress.met ? 0 : progress.shortfallUsd,
     payoutNumber: String(wallet.payoutNumber ?? data.phone ?? ''),
     // Third and last copy of the old two-method coercion: a PayPal member's wallet summary would
@@ -379,7 +380,7 @@ export async function getMemberWallet(uid: string): Promise<WalletSnapshot | nul
 async function resolveWithdrawalThreshold(
   uid: string,
   data: Record<string, unknown>,
-): Promise<{ thresholdUsd: number; region: string; taskTotalUsd: number }> {
+): Promise<{ thresholdUsd: number; region: string; taskTotalUsd: number; taskCount: number }> {
   const fallback = site.minWithdrawalUsd
   try {
     const region = resolveWorkerRegion({
@@ -388,16 +389,28 @@ async function resolveWithdrawalThreshold(
       payoutCountry: await resolveWorkerPayoutCountry(uid),
       declaredCountry: data.country,
     }).region
+    // Every card the member's board actually renders — including the 46 legacy Kenyan cards, which
+    // arrived without a region and used to be invisible here while sitting on the board. The set is
+    // built through the same region filter the board route uses, so "what you can see" and "what you
+    // must save" are the same list by construction, not by coincidence.
+    const { seedJobs } = await import('@/lib/afterworks-data')
     const { seedRegionalJobs } = await import('@/lib/regional-jobs')
     const { listingCards } = await import('@/lib/job-cards')
-    const cards = [...seedRegionalJobs(), ...listingCards()].filter(
-      (card) => (card as { region?: unknown }).region === region,
-    )
-    const result = withdrawalThresholdUsd(cards as never, region as never, fallback)
-    return { thresholdUsd: result.thresholdUsd, region, taskTotalUsd: result.taskTotalUsd }
+    const { buildRegionalCatalogue } = await import('@/lib/job-regions')
+    const board = buildRegionalCatalogue([...seedJobs(), ...seedRegionalJobs(), ...listingCards()], {
+      region: region as never,
+      source: 'header',
+    })
+    const result = withdrawalThresholdUsd(board.jobs as never, region as never, fallback)
+    return {
+      thresholdUsd: result.thresholdUsd,
+      region,
+      taskTotalUsd: result.taskTotalUsd,
+      taskCount: board.jobs.length,
+    }
   } catch (err) {
     console.warn('[wallet] withdrawal threshold fell back to the configured minimum:', err)
-    return { thresholdUsd: fallback, region: 'Africa', taskTotalUsd: 0 }
+    return { thresholdUsd: fallback, region: 'Africa', taskTotalUsd: 0, taskCount: 0 }
   }
 }
 

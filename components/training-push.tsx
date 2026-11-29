@@ -17,10 +17,11 @@ import { cn } from '@/lib/utils'
  * for a lesson — the only optional payment on the platform buys another region's prices.
  */
 
-const TITLE = 'Get trained. Get the higher-paying jobs.'
+const TITLE = 'Jobs offered in other regions. Priced in American money.'
 const BODY =
-  'Some of the best-paid cards on the board ask for a short, job-specific training module and a quick assessment. Finish them once, and those higher-paying specialist jobs are open to you.'
-const FINE_PRINT = 'A card that carries an access fee shows it before you pay. Applying is always free.'
+  'Some of the best-paid cards on the board are American clients\u2019 jobs, listed here so you can see them. Open one with the access payment, finish its short course and assessment once, and the work is yours.'
+const FINE_PRINT =
+  'Each card that carries an access fee shows it before you pay. Applying is always free.'
 
 /** The compact, high-contrast banner used on the signed-in dashboard. */
 export function TrainingPushBanner({
@@ -51,7 +52,7 @@ export function TrainingPushBanner({
 
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-warning-foreground/80">
-            Skill up · earn more
+            Access other regions · earn more
           </p>
           <h2 id="training-push-title" className="mt-1 text-pretty text-lg font-semibold tracking-tight sm:text-xl">
             {TITLE}
@@ -61,7 +62,7 @@ export function TrainingPushBanner({
           {live && trainingJobs > 0 && (
             <p className="mt-2 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs font-medium text-foreground">
               <TrendingUp className="size-3.5 text-success" aria-hidden />
-              {trainingJobs} training {trainingJobs === 1 ? 'role is' : 'roles are'} open now
+              {trainingJobs} {trainingJobs === 1 ? 'job is' : 'jobs are'} open to access now
               {topPayUsd > 0 ? ` · up to ${formatUsd(topPayUsd)}` : ''}.
             </p>
           )}
@@ -74,7 +75,7 @@ export function TrainingPushBanner({
           size="lg"
           className="h-10 shrink-0 gap-1.5 px-4 text-sm sm:self-center"
         >
-          Browse training jobs
+          Browse jobs in other regions
           <ArrowRight className="size-4" aria-hidden />
         </Button>
       </div>
@@ -94,7 +95,7 @@ export function TrainingPushSection() {
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16">
           <div>
             <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-warning-foreground">
-              Skill up, earn more
+              Access other regions · earn more
             </p>
             <h2
               id="training-section-title"
@@ -106,9 +107,9 @@ export function TrainingPushSection() {
 
             <ol className="mt-6 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
               {[
-                { n: '01', label: 'Take the short module' },
-                { n: '02', label: 'Pass the assessment' },
-                { n: '03', label: 'Apply for higher-paying work' },
+                { n: '01', label: 'Pay once for access' },
+                { n: '02', label: 'Pass the card\u2019s assessment' },
+                { n: '03', label: 'Do the work, get paid in dollars' },
               ].map((step) => (
                 <li key={step.n} className="rounded-xl border border-border/80 bg-card/70 p-3.5">
                   <span className="font-mono text-[10px] font-semibold text-warning-foreground/80">{step.n}</span>

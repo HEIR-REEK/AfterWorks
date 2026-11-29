@@ -349,7 +349,7 @@ test('the six ex-training cards pay Americas rates on every board and charge Ame
   })
   // The platform's wording for the button, verbatim: no "pay to unlock", no price in the label.
   assert.equal(label.button, 'Access Americas Jobs')
-  assert.match(label.badge, /American card/)
+  assert.match(label.badge, /American job/)
   assert.match(label.badge, /\$12\.00/, 'the badge states the access price')
   assert.doesNotMatch(label.button, /unlock/i, 'the retired word must not come back')
   assert.doesNotMatch(label.button, /Open This Card/i, 'an American card is not described as a local card')
@@ -360,7 +360,7 @@ test('the six ex-training cards pay Americas rates on every board and charge Ame
   for (const fee of [4, 12, 14, 25]) {
     const paid = cardAccessLabel({ kind: 'card', feeUsd: fee, cardRegion: 'Africa', americasRated: false, open: false })
     assert.equal(paid.button, 'Access Americas Jobs', `a $${fee} card uses the American label`)
-    assert.match(paid.badge, /American card/, 'and the American badge')
+    assert.match(paid.badge, /American job/, 'and the American badge')
     assert.doesNotMatch(paid.button, /open this card|unlock/i, 'the retired wording is gone')
   }
   // A free card is untouched: there is nothing to access and nothing to pay.
@@ -382,12 +382,12 @@ test('an American-rate card in Africa says so, quotes the African band, and name
   const why = premiumRateExplanation({ americasRated: true, cardRegion: 'Africa', feeUsd: 12, ownRegion: 'Africa', payUsd: 64 })
 
   // The platform's order: what it is, what it pays, what it costs to access.
-  assert.match(why, /This is an American job card with an American price/, 'it says what kind of card it is')
-  assert.match(why, /pays the American rate — \$64\.00/, 'and quotes the rate it actually pays')
-  assert.match(why, /must pay \$12\.00/, 'and the price to access it')
-  assert.match(why, /opens this card only/, 'and that the money buys this card, not the board')
+  assert.match(why, /This job is offered in the Americas/, 'it says whose job it is, first')
+  assert.match(why, /It pays \$64\.00/, 'and quotes the rate it actually pays')
+  assert.match(why, /Paying \$12\.00/, 'and the price to access it')
+  assert.match(why, /opens this card/, 'and that the money buys this card, not the board')
   assert.match(why, /\$6–\$14/, 'and what an ordinary card here pays, for contrast')
-  assert.match(why, /not the Africa ones/, 'and that it is priced with the American cards')
+  assert.match(why, /an American client's work/, 'and that it is American work, not local work')
   // The claim must be true: the African band really is $6–$14.
   const { listingCards } = await import('@/lib/job-cards')
   const africa = (listingCards() as { region?: string; payAmountUsd?: number }[])

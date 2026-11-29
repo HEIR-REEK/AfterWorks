@@ -113,7 +113,7 @@ test('the console offers the choice, and saves what was chosen', () => {
   const editor = code('app/admin/jobs/page.tsx')
 
   // Two buttons, one per kind of card.
-  assert.match(editor, /Training \+ assessment/, 'the training-card option')
+  assert.match(editor, /Course \+ assessment/, 'the course-card option')
   assert.match(editor, /Assessment only/, 'the assessment-only option')
   assert.match(editor, /setEditing\(\{ \.\.\.editing, trainingRequired: true \}\)/)
   assert.match(editor, /setEditing\(\{ \.\.\.editing, trainingRequired: false, trainingFeeUsd: 0 \}\)/, 'opting out clears the fee')
@@ -159,11 +159,18 @@ test('the member surfaces branch on the same choice', () => {
   assert.match(trained, /<TrainingModules/, 'a training card shows its modules')
   assert.match(trained, /unlockedRegion/, 'what it gates on is the *region* unlock, not a card payment')
 
-  // The rest of the member surface.
+  // The rest of the member surface. What each one splits on is now the thing it is actually asking
+  // about: the card renders a course when the card has one, and the *payment* surfaces ask whether
+  // there is an access fee — those stopped being the same question when the fee became region access.
   assert.match(code('components/job-card.tsx'), /jobHasTraining\(job\)/)
-  assert.match(code('app/dashboard/page.tsx'), /jobHasTraining\(job\)/)
-  assert.match(code('lib/admin-search.ts'), /!jobHasTraining\(job\)/)
-  assert.match(code('app/jobs/[id]/page.tsx'), /jobHasTraining\(job\)/)
+  assert.match(code('lib/admin-search.ts'), /Number\(job\.trainingFeeUsd \?\? 0\) > 0/, 'the filter asks about the fee')
+  assert.match(code('app/jobs/[id]/page.tsx'), /jobHasAccessFee|trainingFeeUsd/)
+  assert.match(code('app/dashboard/page.tsx'), /trainingFeeUsd/, 'the dashboard banner counts paid cards')
+  // And the wording: the payment is never called training on any member surface.
+  for (const file of ['components/job-card.tsx', 'app/jobs/[id]/page.tsx', 'app/training/[id]/page.tsx', 'components/training-push.tsx']) {
+    const source = code(file)
+    assert.doesNotMatch(source, /training payment|Pay .*to Start Training|Training & Assessment|Open This Job Card/, `${file} still says training`)
+  }
 })
 
 // The gates

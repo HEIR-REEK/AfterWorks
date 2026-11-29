@@ -27,6 +27,7 @@ import {
   Application,
 } from '../../../lib/afterworks-data'
 import {
+  CARD_ACCESS_ACTION,
   cardAccessBlurb,
   cardAccessKind,
   cardAccessLabel,
@@ -88,7 +89,7 @@ export default function JobDetailPage({
   const cardFeeUsd = Number(job.trainingFeeUsd ?? 0) || 0
   // Two kinds of paid card, decided by one rule (`cardAccessKind`), so this page and the checkout
   // cannot disagree about what the money buys:
-  //  • 'card'   — the reused training fee: pay this card's price, this card opens. Your own board.
+  //  • 'card'   — the per-card access payment: pay it, this card opens. Your own board.
   //  • 'region' — priced for another region: pay that board's prices and its cards open.
   const accessKind = cardAccessKind({
     card: { region: cardRegion, trainingFeeUsd: cardFeeUsd, trainingRequired: hasTraining },
@@ -211,18 +212,19 @@ export default function JobDetailPage({
                   <GraduationCap className="mt-0.5 size-4 shrink-0 text-primary" />
                   <div>
                     <span>
-                      Step 1: Pay {trainingFee} {isAmericasRated(job) && cardRegion !== 'Americas' ? '(American rate)' : ''} → Step 2: Request verification → Step 3: Training → Step 4: Assessment → Apply for Job Card
+                      Step 1: Pay {trainingFee} to access other regions' jobs → Step 2: Request verification → Step 3: Course → Step 4: Assessment → Apply for Job Card
                     </span>
                     <p className="mt-1 text-xs text-muted-foreground">
                       {isPaid && worker.kycVerified ? (
-                        <strong className="text-success font-medium">✓ Payment confirmed. Training &amp; assessment unlocked for this job card!</strong>
+                        <strong className="text-success font-medium">✓ Payment confirmed. Access to other regions' jobs is open — this card's course and assessment are unlocked.</strong>
                       ) : isPaid ? (
                         <strong className="text-warning font-medium">Payment confirmed. Request identity verification in Profile to open this card’s course and task.</strong>
                       ) : (
                         <span>
-                          This card costs {trainingFee} on its own and opens this card only
-                          {isAmericasRated(job) && cardRegion !== 'Americas' ? ', because it pays the American rate' : ''}. You can pay before
-                          identity verification; the course and assessment open only after the check is approved for this job card.
+                          {isAmericasRated(job)
+                            ? `This job is offered in the Americas, not on your local board. Paying ${trainingFee} gives you access to other regions' jobs and opens this card.`
+                            : `Paying ${trainingFee} gives you access to other regions' jobs and opens this card.`}{' '}
+                          You can pay before identity verification; the course and assessment open only after the check is approved for this job card.
                         </span>
                       )}
                     </p>
@@ -234,7 +236,7 @@ export default function JobDetailPage({
                   <div>
                     <span>Step 1: Request verification → Step 2: Assessment → Apply for Job Card</span>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      This card has no training, so there is nothing to pay. Once your identity is verified you go straight to the 20-question applied assessment (80% pass) before you can apply.
+                      This card is free to open. Once your identity is verified you go straight to the applied assessment (80% pass) before you can apply.
                     </p>
                   </div>
                 </li>
@@ -286,10 +288,10 @@ export default function JobDetailPage({
                 <GraduationCap className="mt-0.5 size-4 shrink-0" />
                 <span>
                   {isPaid && worker.kycVerified
-                    ? 'Payment detected! Training modules & assessment are unlocked.'
+                    ? "Payment detected! Access to other regions' jobs is open, and this card's course and assessment are unlocked."
                     : isPaid
                       ? 'Payment confirmed. Request identity verification in Profile to open this card’s course and task.'
-                      : `This job card requires a ${trainingFee} training payment. You can pay before identity verification; training and assessment open once the check is approved.`}
+                      : `Opening this card costs ${trainingFee} — the payment for access to other regions' jobs. You can pay before identity verification; the course and assessment open once the check is approved.`}
                 </span>
               </div>
             )}
@@ -327,7 +329,7 @@ export default function JobDetailPage({
                           ? 'Slots full'
                           : needsPayment
                             ? paymentLabel.button
-                            : `Pay ${trainingFee} to Start Training`}
+                            : `Pay ${trainingFee} to ${CARD_ACCESS_ACTION}`}
                     </Button>
                     <Button
                       render={<Link href="/profile" />}
@@ -342,10 +344,10 @@ export default function JobDetailPage({
                       {premiumWhy
                         ? `${premiumWhy} The course and task open once your identity review is approved.`
                         : needsUnlock
-                          ? `This card is priced for ${cardRegion}. Paying ${trainingFee} opens ${cardRegion} job prices for you — no VPN needed — and the course and task open once your identity review is approved.`
+                          ? `This card belongs to the ${cardRegion} board. Paying ${trainingFee} gives you access to other regions' jobs — no VPN needed — and the course and task open once your identity review is approved.`
                           : needsCardPayment
-                            ? `This card costs ${trainingFee} to open. Paying it opens this card's course and its paid task; both unlock once your identity review is approved.`
-                            : `Paying ${trainingFee} opens this card's course and its paid task. Payment can be made now; both open once your identity review is approved.`}
+                            ? `This card costs ${trainingFee} to open. Paying it gives you access to other regions' jobs and opens this card's course and its paid task; both unlock once your identity review is approved.`
+                            : `Paying ${trainingFee} gives you access to other regions' jobs and opens this card's course and its paid task. Payment can be made now; both open once your identity review is approved.`}
                     </p>
                   </div>
                 ) : (
@@ -376,7 +378,7 @@ export default function JobDetailPage({
                           ? paymentLabel.button
                           : hasTraining
                             ? isPaid
-                              ? 'Continue Training & Assessment'
+                              ? 'Open Course & Assessment'
                               : paymentLabel.button
                             : 'Take Assessment to Apply'}
                 </Button>
@@ -391,7 +393,9 @@ export default function JobDetailPage({
 
               {!application && !isClosed && (
                 <p className="mt-3 text-center text-xs text-muted-foreground">
-                  No charge to submit an application. A card that shows a fee must be paid before it opens: on your own board that fee opens the card itself; on a card priced for another region it opens that region’s prices. Your saved professional details are attached automatically.
+                  No charge to submit an application. A card that shows a fee must be paid before it opens: that
+                  payment is for access to other regions’ jobs, and it opens this card. Your saved professional
+                  details are attached automatically.
                 </p>
               )}
             </div>

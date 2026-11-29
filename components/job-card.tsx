@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { Clock, GraduationCap, Lock, MapPin, Users, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { Clock, Globe2, MapPin, Users, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { useAfterWorks } from '@/components/afterworks-provider'
 import { jobHasTraining,
   formatDuration,
@@ -100,17 +100,21 @@ export function JobCard({ job }: { job: Job }) {
         </span>
       </div>
 
+      {/* The badge says whose job this is before it says anything about money. A US client's job on
+          the African board used to read as local work that charges — which is exactly what the member
+          objected to. The lock/graduation icons are gone from here on purpose: a course is a feature
+          of the card, not a thing the payment buys. */}
       {cardAccess !== 'free' ? (
         <div className={`mt-3 inline-flex w-fit items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium relative z-10 pointer-events-none ${
           cardOpen ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary border border-primary/20'
         }`}>
-          {jobHasTraining(job) ? <GraduationCap className="size-3.5" /> : <Lock className="size-3.5" />}
+          {cardOpen ? <CheckCircle2 className="size-3.5" /> : <Globe2 className="size-3.5" />}
           {label.badge}
         </div>
       ) : (
         <div className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2 py-1 text-xs font-medium text-muted-foreground relative z-10 pointer-events-none">
           <CheckCircle2 className="size-3.5" />
-          Assessment only — no training modules
+          Free to start
         </div>
       )}
 
@@ -138,13 +142,13 @@ export function JobCard({ job }: { job: Job }) {
             </div>
           ) : !cardOpen ? (
             <Button render={<Link href={`/training/${job.id}`} />} variant="default" size="sm" className="w-full gap-2">
-              {jobHasTraining(job) ? <GraduationCap className="size-4" /> : <Lock className="size-4" />}
+              <Globe2 className="size-4" />
               {label.button}
             </Button>
           ) : (
             <Button render={<Link href={`/training/${job.id}`} />} variant="secondary" size="sm" className="w-full gap-2">
-              <GraduationCap className="size-4" />
-              {jobHasTraining(job) ? 'Continue Training & Assessment' : 'Start Assessment'}
+              <ArrowRight className="size-4" />
+              {jobHasTraining(job) ? 'Open Course & Assessment' : 'Start Assessment'}
             </Button>
           )}
         </div>

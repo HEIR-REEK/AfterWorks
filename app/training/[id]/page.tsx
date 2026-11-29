@@ -20,7 +20,7 @@ import { AssessmentQuiz } from '@/components/assessment-quiz'
 import { TrainingModules, readTrainingProgress } from '@/components/training-modules'
 import { formatKesValue, formatUsd, jobHasTraining, trainingFeeKesFor, trainingFeeUsdFor } from '@/lib/afterworks-data'
 import { authedFetch, describeError } from '@/lib/client-api'
-import { cardAccessKind, isAmericasRated, paidCardExplanation } from '@/lib/price-access'
+import { CARD_ACCESS_ACTION, CARD_ACCESS_NAME, cardAccessKind, isAmericasRated, paidCardExplanation } from '@/lib/price-access'
 import type { PayRegion } from '@/lib/pay-regions'
 
 // Kept per-tab and short-lived: it is only a pointer to a pending Paystack charge that the server
@@ -215,14 +215,14 @@ function PaystackCheckoutSection({
         </div>
         <div className="flex flex-col gap-1">
           <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-            {isRegionCharge ? `Access ${priceRegion} Job Prices` : premiumAccess ? 'Access Americas Jobs' : 'Open This Job Card'}
+            {isRegionCharge ? `Access ${priceRegion} Job Prices` : premiumAccess ? 'Access Americas Jobs' : CARD_ACCESS_ACTION}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground max-w-md leading-relaxed">
             {isRegionCharge
-              ? `This card is priced for ${priceRegion}. Pay once to access ${priceRegion} job prices and its cards — including this one — pay ${priceRegion} rates. No VPN, and no changing where you connect from.`
+              ? `This card belongs to the ${priceRegion} board. Pay once for access to other regions' jobs — including this one at ${priceRegion} rates. No VPN, and no changing where you connect from.`
               : premiumWhy
                 ? `${premiumWhy} No VPN, and no changing where you connect from.`
-                : `This card carries an access fee. Pay it once to open this card — ${
+                : `Pay once for access to other regions' jobs. It opens this card — ${
                     hasTraining ? 'its course and its paid task' : 'its paid assessment and its application'
                   } — wherever you connect from.`}{' '}
             The course and the task open as soon as the payment is confirmed.
@@ -233,7 +233,9 @@ function PaystackCheckoutSection({
       {/* Pricing summary */}
       <div className="rounded-xl border border-border p-5 bg-muted/20 flex flex-col gap-3">
         <div className="flex items-center justify-between text-sm">
-          <span className="font-medium text-foreground">{isRegionCharge ? `${priceRegion} Job Price Access` : premiumAccess ? 'Americas Job Access' : 'Job Card Access'}</span>
+          <span className="font-medium text-foreground">
+            {isRegionCharge ? `${priceRegion} Job Price Access` : premiumAccess ? 'Americas Job Access' : CARD_ACCESS_NAME}
+          </span>
           <div className="flex flex-col items-end">
             <span className="font-mono text-lg font-bold text-primary">{formatKesValue(amountKes)}</span>
             <span className="text-[11px] text-muted-foreground">
@@ -302,7 +304,7 @@ function PaystackCheckoutSection({
             <CreditCard className="size-5" />
             {isRegionCharge
               ? `Pay ${formatKesValue(amountKes)} to access ${priceRegion} prices`
-              : `Pay ${formatKesValue(amountKes)} to ${premiumAccess ? 'access Americas jobs' : 'open this card'}`}
+              : `Pay ${formatKesValue(amountKes)} to ${premiumAccess ? 'access Americas jobs' : 'access other regions jobs'}`}
           </>
         )}
       </Button>
@@ -376,7 +378,7 @@ function PaystackCheckoutSection({
  * The gate between paying and learning.
  *
  * Payment and identity verification are deliberately separate steps: a worker can settle a job
- * card's training fee before KYC (useful when a slot is open and the identity review is still
+ * card's access payment before KYC (useful when a slot is open and the identity review is still
  * pending), but the course material and the assessment stay locked until the check is approved.
  * Keeping this gate in one component means every training path — paid or fee-free — uses the same
  * rule instead of each block remembering it separately.
@@ -392,8 +394,8 @@ function VerificationGate({ paid }: { paid: boolean }) {
       </h2>
       <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
         {paid
-          ? 'Your training payment for this job card is confirmed and your place is reserved. The training material and assessment stay locked until your identity check is approved.'
-          : 'Identity verification is required before the training course and assessment unlock. Our team reviews it once you ask.'}
+          ? 'Your payment for this job card is confirmed and your place is reserved. The course and assessment stay locked until your identity check is approved.'
+          : 'Identity verification is required before the course and assessment unlock. Our team reviews it once you ask.'}
       </p>
       <Button render={<Link href="/profile" />} size="lg" className="mt-5 w-full gap-2 sm:w-auto">
         <ShieldAlert className="size-4" />
@@ -682,7 +684,7 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
         </div>
         
         <h1 className="mt-4 text-xl font-semibold tracking-tight sm:text-2xl">
-          {hasTraining ? `${job.category} Training & Assessment` : `${job.category} Assessment & Application`}
+          {hasTraining ? `${job.category} Course & Assessment` : `${job.category} Assessment & Application`}
         </h1>
         
         <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
@@ -694,7 +696,7 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
                 }; both unlock once your identity verification is approved.`
               : hasTraining
                 ? `Open — the course and the task are ready. Work through the course, then the task: its timer and what it pays are shown on the card.`
-                : `This job card has no training — it is assessment and application only. The assessment is a paid task: it runs on a timer, and finishing it credits your balance. Identity verification must be approved before it unlocks.`}
+                : `This job card is free to open — it is assessment and application only. The assessment is a paid task: it runs on a timer, and finishing it credits your balance. Identity verification must be approved before it unlocks.`}
         </p>
 
         {/* ── ASSESSMENT-ONLY CARD (no training, no fee) ── */}
@@ -769,7 +771,7 @@ function TrainingPageInner({ params }: { params: Promise<{ id: string }> }) {
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <h2 className="text-lg font-bold flex items-center gap-2">
                   <GraduationCap className="size-5 text-primary" />
-                  Step 2: Training Course
+                  Step 2: Course
                 </h2>
                 <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${trainingComplete ? 'bg-success/15 text-success' : 'bg-primary/10 text-primary'}`}>
                   {trainingComplete ? 'Completed' : 'In progress'}

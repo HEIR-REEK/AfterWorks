@@ -53,7 +53,7 @@ export function PublicFooter() {
           <ul className="mt-3 space-y-2 text-muted-foreground">
             <li><Link href="/work" className="hover:text-foreground">Open work</Link></li>
             <li><Link href="/#how-it-works" className="hover:text-foreground">How it works</Link></li>
-            <li><Link href="/#training" className="hover:text-foreground">Training</Link></li>
+            <li><Link href="/#training" className="hover:text-foreground">Other regions</Link></li>
             <li><Link href="/#faq" className="hover:text-foreground">FAQ</Link></li>
           </ul>
         </div>

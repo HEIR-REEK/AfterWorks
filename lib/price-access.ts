@@ -179,6 +179,20 @@ export function cardAccessFeeUsd(
 export const CARD_ACCESS_PURPOSE = 'card_access'
 
 /**
+ * What the money is called in every sentence a member reads: **access to other regions' jobs**.
+ *
+ * The platform's instruction was to delete "training" from the payment copy and replace it with
+ * "access other regions". The modules a card carries are still called a course; the charge is not.
+ * Kept in one place so the card, the job page, the checkout and the wallet cannot drift apart — the
+ * wording drifted three times before because each surface phrased the same charge its own way.
+ */
+export const CARD_ACCESS_NAME = 'Access other regions'
+/** How the charge reads mid-sentence. */
+export const CARD_ACCESS_PHRASE = 'access to other regions jobs'
+/** The verb a button or a heading uses. */
+export const CARD_ACCESS_ACTION = 'Access other regions'
+
+/**
  * How to describe the charge, for the checkout and the card button.
  *
  * The two sentences are deliberately different, because the two things are: one buys a card, the
@@ -241,19 +255,22 @@ export function cardAccessLabel(input: {
   }
   if (input.kind === 'free') return { badge: '', button: 'Start' }
   if (input.americasRated) {
-    // The premium conversion: an American-rate card. The button's wording is the platform's, exactly:
-    // "Access Americas Jobs" — no "pay to unlock", and no price in the label, because the badge
-    // directly above it already states the $12 and the price is on the checkout too.
-    return { badge: `American card · pay ${fee} to access`, button: 'Access Americas Jobs' }
+    // A job offered in America. The badge leads with what the card *is* — American — because the
+    // complaint was that a card on the African board read as African work that charges money: the
+    // member saw a local job with a fee instead of a US job they could buy into. The button's wording
+    // is the platform's, exactly: "Access Americas Jobs" — no "pay to unlock", no price in the label
+    // (the badge states the $12 above it, and the checkout states it again).
+    return { badge: `American job · pay ${fee} to access`, button: 'Access Americas Jobs' }
   }
   if (input.kind === 'region') {
     return { badge: `Pay ${fee} to access ${input.cardRegion} prices`, button: `Pay ${fee} to Access ${input.cardRegion} Prices` }
   }
-  // EVERY paid card on the member's own board is an American-rate card, so every one of them uses
-  // the same button. "Pay $14.00 to Open This Card" is retired — the platform asked for the American
-  // access wording on all of them, not only the six that were converted first.
-  return { badge: `American card · pay ${fee} to access`, button: 'Access Americas Jobs' }
+  // EVERY paid card on the member's own board is a job offered in America, so every one of them uses
+  // the same button and the same badge. "Pay $14.00 to Open This Card" is retired, and so is any
+  // badge that describes the price without saying whose job it is.
+  return { badge: `American job · pay ${fee} to access`, button: 'Access Americas Jobs' }
 }
+
 
 /** The band an ordinary card on the member's own board pays — the figure the premium card beats. */
 export const LOCAL_BOARD_BAND: Record<string, { min: number; max: number; kind: 'a month' | 'an hour' }> = {
@@ -298,12 +315,14 @@ export function paidCardExplanation(input: {
       `One payment of ${fee} opens ${input.cardRegion} job prices — every card on that board — for good. No VPN needed.`
     )
   }
-  // A paid card on the member's own board that is not rated above the band. The button now says
-  // "Access Americas Jobs", so the sentence must say the same thing — a card that reads one way and
-  // explains itself another is how the wording drifted in the first place.
+  // A paid card on the member's own board. The button says "Access Americas Jobs", so the sentence
+  // must say the same thing — a card that reads one way and explains itself another is how the
+  // wording drifted in the first place. It never calls the card local work: the money buys access to
+  // the other region's jobs, and this card is one of them.
   return (
-    `This is an American-priced job card. To access it you must pay ${fee} — the American access price — ` +
-    `which opens this card only. Most cards on your board cost nothing to open.`
+    `This job is offered in the Americas, not on your local board — it is listed here so you can see it and ` +
+    `buy into it. Paying ${fee} gives you access to other regions' jobs and opens this card. ` +
+    `Most cards on your board cost nothing to open.`
   )
 }
 
@@ -328,15 +347,21 @@ export function premiumRateExplanation(input: {
 }): string {
   if (!input.americasRated) return ''
   if (input.cardRegion === 'Americas' || input.ownRegion === 'Americas') return ''
-  const band = LOCAL_BOARD_BAND[input.ownRegion] ?? LOCAL_BOARD_BAND.Africa!
+  // Only quote a local band where one is actually defined. The fallback used to print the African
+  // band above an Asian card — a number that is simply not true on that board.
+  const band = LOCAL_BOARD_BAND[input.ownRegion]
   const fee = `$${input.feeUsd.toFixed(2)}`
-  // The platform's wording, in its order: say what the card IS, say what it pays, then say what it
+  // The platform's wording, in its order: say whose job it is, say what it pays, then say what it
   // costs to access. The rate figure is passed in, so the sentence quotes the card's real price
   // instead of talking about "the American rate" in the abstract.
-  const pay = input.payUsd && input.payUsd > 0 ? ` It pays the American rate — $${input.payUsd.toFixed(2)}.` : ''
+  //
+  // The distinction the member drew, and this sentence has to carry: this is **an American job shown
+  // on the African board**, not an African job that charges. Nothing here may suggest the work
+  // belongs to the local market.
+  const pay = input.payUsd && input.payUsd > 0 ? ` It pays $${input.payUsd.toFixed(2)}.` : ''
   return (
-    `This is an American job card with an American price.${pay} ` +
-    `To access it from ${input.cardRegion} you must pay ${fee} — the American access price — which opens this card only. ` +
-    `Ordinary ${input.cardRegion} cards pay $${band.min}–$${band.max} ${band.kind}; this one is priced with the American cards, not the ${input.ownRegion} ones.`
+    `This job is offered in the Americas: an American client's work, listed on this board so you can buy into it.${pay} ` +
+    `Paying ${fee} gives you access to other regions' jobs and opens this card.` +
+    (band ? ` Ordinary ${input.ownRegion} cards pay $${band.min}–$${band.max} ${band.kind}.` : '')
   )
 }

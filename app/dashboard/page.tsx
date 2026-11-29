@@ -69,8 +69,11 @@ export default function DashboardPage() {
   const activeApps = applications.filter(
     (a) => !['completed', 'rejected', 'failed_qa'].includes(a.status),
   )
-  const trainingJobs = openJobs.filter((job) => jobHasTraining(job))
-  const topTrainingPay = trainingJobs.reduce((highest, job) => Math.max(highest, job.payAmountUsd), 0)
+  // The banner counts the cards that need an access payment — the jobs offered in other regions — not
+  // the ones that happen to carry a course. The fee is what the member is being offered, and
+  // "training" is no longer the name of the payment anywhere on the site.
+  const accessJobs = openJobs.filter((job) => Number(job.trainingFeeUsd ?? 0) > 0)
+  const topTrainingPay = accessJobs.reduce((highest, job) => Math.max(highest, job.payAmountUsd), 0)
 
   // The server sums available + pending. Held money is already inside available (a payout request
   // claims it rather than moving it), so it must not be added a second time. The welcome reward is
@@ -282,7 +285,7 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <TrainingPushBanner trainingJobs={trainingJobs.length} topPayUsd={topTrainingPay} live={catalogueLive} />
+      <TrainingPushBanner trainingJobs={accessJobs.length} topPayUsd={topTrainingPay} live={catalogueLive} />
 
       {/* Active applications */}
       <section>

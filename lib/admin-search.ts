@@ -224,7 +224,10 @@ export function filterJobs<T extends Job>(jobs: T[], filters: JobBrowseFilters):
   const now = filters.now ?? Date.now()
   return jobs.filter((job) => {
     if (filters.category && filters.category !== 'All' && job.category !== filters.category) return false
-    if (filters.trainingOnly && !jobHasTraining(job)) return false
+    // The board's toggle asks "which cards need the access payment?" — not "which cards carry a
+    // course". Those were the same question while the fee was a training fee; they are not any more,
+    // and treating them as one hid paid cards from the filter.
+    if (filters.trainingOnly && !(Number(job.trainingFeeUsd ?? 0) > 0)) return false
     if (filters.hideFull) {
       if (job.status !== 'open') return false
       if (job.slotsRemaining <= 0) return false
